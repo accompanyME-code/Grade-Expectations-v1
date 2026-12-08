@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#201A12">
+<title>Grade Expectations — a music academy idle game</title>
+<meta name="claude:search" content="An idle tycoon game where you grow a music school from a single home piano studio into a busy campus. Hold the Open Day button to welcome tiny students in off the street, build practice rooms, and send ready students off on the exam bus. Drawn as a roofless low-poly 3D diorama you can pinch and pan around, where tiny students play violins, guitars, trumpets, saxophones and triangles in their practice rooms, slackers scroll their phones in the courtyard, and a thriving academy visibly fills with people and traffic.">
+<style>
+/* ─────────────────────────────────────────────────────────────
+   GRADE EXPECTATIONS v3.0 — the campus rebuild
+   Scene: top-down cutaway campus, tiny people, busy = thriving.
+   UI palette carried over from v2: Manuscript #F3EDDF · Ink #201A12
+   Examiner Red #9E2B25 · Brass #A87B1F
+──────────────────────────────────────────────────────────────*/
+:root{
+  --page:#F3EDDF; --ink:#201A12; --dim:#7A6F5C; --card:#FCF9F1; --rule:#E2D7BE;
+  --red:#9E2B25; --brass:#A87B1F; --brassL:#D9B45C; --green:#3E7A4E; --greenSoft:#E4EEE2;
+  --glass:rgba(32,26,18,.86);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#BCC4AC;color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;background:#A9B996}
+#overlay{position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#recenterBtn{position:fixed;right:12px;z-index:6;bottom:calc(var(--dockH,96px) + 12px);border:0;border-radius:999px;padding:8px 13px;
+  background:rgba(32,26,18,.82);color:#F3EDDF;font:600 12px -apple-system,Helvetica,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2);cursor:pointer}
+.serif{font-family:Charter,Cambria,Georgia,serif}
+.mono{font-variant-numeric:tabular-nums;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+button{font-family:inherit;cursor:pointer;border:none;border-radius:10px;color:inherit;background:none}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+
+/* ── HUD ─────────────────────────────────────────────── */
+.hud{position:fixed;top:0;left:0;right:0;z-index:20;pointer-events:none;padding:calc(env(safe-area-inset-top) + 8px) 10px 0}
+.wrap{max-width:560px;margin:0 auto}
+.hud-top{pointer-events:auto;display:flex;align-items:center;gap:8px;background:var(--glass);color:#F3EDDF;border-radius:14px;padding:8px 8px 8px 12px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+.brand{font-family:Charter,Cambria,Georgia,serif;font-weight:700;font-size:15px;line-height:1;white-space:nowrap}
+.brand em{font-style:normal;color:var(--brassL)}
+.tier{font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:#A89B82;margin-top:4px;white-space:nowrap}
+.res{display:flex;gap:12px;margin-left:auto;align-items:center}
+.r{text-align:right}
+.r-l{font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;color:#A89B82}
+.r-v{font-size:14px;font-weight:700;margin-top:1px;white-space:nowrap}
+.r-v.brass{color:var(--brassL)}
+.mute{color:#A89B82;font-size:15px;padding:4px 6px}
+.season{pointer-events:auto;margin-top:6px;display:flex;align-items:center;gap:8px;background:rgba(252,249,241,.93);border:1px solid var(--rule);border-radius:12px;padding:6px 10px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.season b{font-family:Charter,Cambria,Georgia,serif;white-space:nowrap}
+.season.open{background:#F5EBD3;border-color:var(--brass)}
+.season.open b{color:#6E4E0E}
+.sbar{flex:1;height:5px;background:#E6DCC4;border-radius:4px;overflow:hidden;min-width:30px}
+.sbar i{display:block;height:100%;width:0;background:var(--ink);border-radius:4px}
+.season.open .sbar i{background:var(--brass)}
+.season .mono{color:var(--dim);font-size:11px;white-space:nowrap}
+.ticker{margin-top:6px;font-family:Charter,Cambria,Georgia,serif;font-style:italic;font-size:12.5px;color:var(--ink);background:rgba(252,249,241,.82);border-radius:10px;padding:5px 10px;opacity:0;transition:opacity .5s;line-height:1.35}
+.ticker.show{opacity:1}
+.ticker.pen{color:var(--red)}
+.fx-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.fx{font-size:10.5px;background:rgba(252,249,241,.9);border:1px solid var(--rule);border-radius:20px;padding:2px 9px;color:var(--dim)}
+.fx.good{border-color:#BFD4BC;color:var(--green)}
+.fx.bad{border-color:#E3C2BE;color:var(--red)}
+
+/* ── toasts ──────────────────────────────────────────── */
+.toasts{position:fixed;left:50%;transform:translateX(-50%);z-index:60;width:min(94vw,440px);pointer-events:none;top:120px}
+.toast{background:var(--ink);color:#F3EDDF;border-radius:10px;padding:9px 13px;font-size:13px;margin-bottom:6px;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;transform:translateY(-8px);transition:all .3s;line-height:1.4}
+.toast.show{opacity:1;transform:none}
+.toast.gold{background:#6E4E0E}
+.toast.red{background:var(--red)}
+
+/* ── dock ────────────────────────────────────────────── */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:0 10px calc(env(safe-area-inset-bottom) + 10px);pointer-events:none}
+.quick{display:flex;gap:6px;justify-content:center;margin-bottom:8px;flex-wrap:wrap}
+.chip{pointer-events:auto;background:rgba(252,249,241,.95);border:1px solid var(--rule);font-size:12px;font-weight:700;padding:8px 12px;border-radius:20px;box-shadow:0 2px 8px rgba(0,0,0,.12);white-space:nowrap}
+.chip.brass{background:var(--brass);color:#fff;border-color:var(--brass);animation:nudge 1.2s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateY(-2px)}}
+.bar{display:flex;align-items:flex-end;gap:12px}
+.side{pointer-events:auto;flex:1;height:58px;background:var(--glass);color:#F3EDDF;font-size:12px;font-weight:700;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.side .ic{font-size:17px;line-height:1;color:var(--brassL)}
+.side .dot{position:absolute;top:8px;right:12px;width:8px;height:8px;border-radius:50%;background:var(--brassL);display:none}
+.side .dot.on{display:block}
+.hold{pointer-events:auto;flex:none;width:94px;height:94px;border-radius:50%;position:relative;color:#fff;
+  background:radial-gradient(circle at 35% 28%,#BC4A41,#8E241F 72%);
+  box-shadow:0 6px 18px rgba(80,20,15,.38),inset 0 -4px 0 rgba(0,0,0,.18);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;transition:transform .08s}
+.hold.on{transform:scale(.94)}
+.hold.full{background:radial-gradient(circle at 35% 28%,#8C8478,#5E574D 72%)}
+.hold svg{position:absolute;left:-7px;top:-7px;width:108px;height:108px;pointer-events:none}
+.ring-bg{fill:none;stroke:rgba(32,26,18,.22);stroke-width:5}
+.ring{fill:none;stroke:var(--brassL);stroke-width:5;stroke-linecap:round}
+.hold-l{font-family:Charter,Cambria,Georgia,serif;font-weight:700;font-size:15px;line-height:1.02;text-align:center;pointer-events:none}
+.hold-s{font-size:10px;opacity:.85;margin-top:4px;pointer-events:none}
+.hold.pulse{animation:holdPulse 1.4s ease-in-out infinite}
+@keyframes holdPulse{50%{box-shadow:0 6px 18px rgba(80,20,15,.38),0 0 0 9px rgba(217,180,92,.35)}}
+
+/* ── sheets ──────────────────────────────────────────── */
+.scrim{position:fixed;inset:0;z-index:40;background:rgba(20,16,10,.25);opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:50;margin:0 auto;max-width:560px;max-height:72vh;display:flex;flex-direction:column;
+  background:var(--page);border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.2);transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);padding-bottom:env(safe-area-inset-bottom)}
+.sheet.open{transform:none}
+.sheet-head{display:flex;align-items:center;gap:8px;padding:12px 14px 8px}
+.sheet-head h2{font-family:Charter,Cambria,Georgia,serif;font-size:18px}
+.x{margin-left:auto;font-size:22px;color:var(--dim);padding:0 6px;line-height:1}
+.tabs{display:flex;gap:4px;padding:0 12px 8px}
+.tab{flex:1;border:1px solid var(--rule);color:var(--dim);font-size:12px;font-weight:600;padding:7px 2px;border-radius:8px}
+.tab.on{background:var(--ink);color:#F3EDDF;border-color:var(--ink)}
+.sheet-body{overflow-y:auto;padding:2px 12px 16px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.pane{display:none}.pane.on{display:block}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:4px 12px;margin-bottom:10px}
+.sect{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:10px 2px 6px;font-weight:700}
+.shop{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.shop:last-child{border-bottom:none}
+.shop-name{font-weight:700;font-size:13.5px}
+.shop-name small{font-weight:400;color:var(--dim)}
+.shop-desc{font-size:11.5px;color:var(--dim);margin-top:2px}
+.lv{display:flex;gap:2px;margin-top:4px}
+.lv i{width:6px;height:6px;border-radius:2px;background:#E6DCC4}
+.lv i.on{background:var(--brass)}
+.buy{background:var(--ink);color:#F3EDDF;font-size:12px;font-weight:700;padding:9px 10px;min-width:86px;border-radius:8px;flex:none}
+.buy.owned{background:var(--greenSoft);color:var(--green)}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:8px 10px}
+.stat b{display:block;font-size:16px}
+.stat span{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.log{max-height:260px;overflow-y:auto;padding:4px 12px}
+.log-i{font-size:12.5px;padding:6px 0;border-bottom:1px solid #EFE7D3;color:#4C4436;line-height:1.45}
+.log-i .t{color:#B0A48A;font-size:10px;margin-right:6px}
+.log-i.pen{font-family:Charter,Cambria,Georgia,serif;font-style:italic;color:var(--red)}
+.log-i.gold{color:#6E4E0E;font-weight:600}
+.legacy-hero{text-align:center;padding:16px 12px}
+.legacy-hero .n{font-family:Charter,Cambria,Georgia,serif;font-size:40px;font-weight:700;color:var(--brass)}
+.legacy-hero .l{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.legacy-hero p{font-size:12.5px;color:var(--dim);line-height:1.55;margin-top:6px}
+.grad-row{font-size:12.5px;padding:6px 0;border-bottom:1px solid #EFE7D3;display:flex;justify-content:space-between}
+textarea.save{width:100%;height:70px;font-size:10px;font-family:ui-monospace,Menlo,monospace;border:1px solid var(--rule);border-radius:8px;padding:8px;background:#FFF;color:var(--ink);resize:none;-webkit-user-select:text;user-select:text}
+.btn{flex:1;padding:10px 8px;font-size:13px;font-weight:700;border-radius:10px}
+.btn.ink{background:var(--ink);color:#F3EDDF}
+.btn.line{border:1px solid var(--rule)}
+.btn.brass{background:var(--brass);color:#fff}
+.btn.pep{background:var(--greenSoft);color:var(--green);border:1px solid #C6D8C2}
+.btn.red{background:var(--red);color:#fff}
+.row2{display:flex;gap:8px;margin-top:10px}
+p.note{font-size:12px;color:var(--dim);line-height:1.5;margin:8px 0}
+details.how summary{font-size:12.5px;color:var(--dim);cursor:pointer;padding:8px 2px}
+details.how p{font-size:12.5px;color:#4C4436;line-height:1.55;padding:2px 2px 8px}
+
+/* student card */
+.sheet.small{max-height:60vh}
+.stu-title{display:flex;align-items:center;gap:6px;min-width:0}
+.stu-title .serif{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.talent{font-size:11px;color:var(--brass);letter-spacing:1px}
+.ins-ico{display:inline-block;vertical-align:-3px}
+.grade-pill{font-size:10px;font-weight:800;letter-spacing:.04em;color:#FFF;border-radius:20px;padding:3px 9px;white-space:nowrap}
+.lbl-row{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin:8px 0 3px}
+.staff-svg{width:100%;height:auto;display:block;overflow:visible;max-height:120px}
+.staff-clef{fill:var(--ink);opacity:.85}
+.staff-line{stroke:var(--rule);stroke-width:1}
+.staff-cap{stroke:var(--rule);stroke-width:1.4}
+.staff-ledger{stroke:var(--dim);stroke-width:1}
+.staff-note .stem{stroke:var(--green);stroke-width:1.6}
+.staff-note ellipse{fill:var(--green)}
+.mbar{height:8px;background:#EBE2CC;border-radius:6px;overflow:hidden}
+.mbar i{display:block;height:100%;border-radius:6px;background:#6D9E6A;transition:width .3s}
+.mbar.low i{background:#C9822E}.mbar.crit i{background:var(--red)}
+.stu-status{font-size:12px;color:var(--dim);margin-top:8px;font-style:italic;font-family:Charter,Cambria,Georgia,serif}
+
+@media (prefers-reduced-motion: reduce){
+  .chip.brass,.hold.pulse{animation:none}
+  .sheet,.toast,.ticker{transition:none}
+}
+@media (min-width:900px){ .hud,.dock{padding-left:20px;padding-right:20px} }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Your music academy campus"></canvas>
+<canvas id="overlay" aria-hidden="true"></canvas>
+<button id="recenterBtn" style="display:none" aria-label="Show the whole campus">⤢ Whole campus</button>
+
+<div class="hud" id="hud"><div class="wrap">
+  <div class="hud-top">
+    <div>
+      <div class="brand">Grade <em>Expectations</em></div>
+      <div class="tier" id="tierName">Home Piano Studio</div>
+    </div>
+    <div class="res">
+      <div class="r"><div class="r-l">Fees</div><div class="r-v mono" id="rMoney">$0</div></div>
+      <div class="r"><div class="r-l">Renown</div><div class="r-v mono" id="rRenown">0</div></div>
+      <div class="r"><div class="r-l">Students</div><div class="r-v mono" id="rStu">0/4</div></div>
+      <div class="r" id="rAlumBox" style="display:none"><div class="r-l">Alumni</div><div class="r-v mono brass" id="rAlum">0</div></div>
+    </div>
+    <button class="mute" id="muteBtn" aria-label="Toggle sound">♪</button>
+  </div>
+  <div class="season" id="season">
+    <b id="seasonT">Next exam session</b>
+    <div class="sbar"><i id="seasonBar"></i></div>
+    <span class="mono" id="seasonC">—</span>
+  </div>
+  <div class="fx-row" id="fxRow"></div>
+  <div class="ticker" id="ticker"></div>
+</div></div>
+
+<div class="toasts" id="toasts"></div>
+
+<div class="dock" id="dock"><div class="wrap">
+  <div class="quick">
+    <button class="chip" id="masterBtn">Masterclass</button>
+    <button class="chip" id="recitalBtn">Recital</button>
+    <button class="chip brass" id="sendBtn" style="display:none">Send to exams</button>
+  </div>
+  <div class="bar">
+    <button class="side" id="buildBtn"><span class="ic">▦</span>Build<i class="dot" id="buildDot"></i></button>
+    <button class="hold pulse" id="holdBtn" aria-label="Hold to run an open day and enrol students">
+      <svg viewBox="0 0 108 108" aria-hidden="true"><circle class="ring-bg" cx="54" cy="54" r="50"/><circle class="ring" id="holdRing" cx="54" cy="54" r="50" transform="rotate(-90 54 54)" stroke-dasharray="314.16" stroke-dashoffset="0"/></svg>
+      <span class="hold-l">Open<br>Day</span>
+      <span class="hold-s mono" id="enqTxt">hold</span>
+    </button>
+    <button class="side" id="officeBtn"><span class="ic">☰</span>Office<i class="dot" id="officeDot"></i></button>
+  </div>
+</div></div>
+
+<div class="scrim" id="scrim"></div>
+
+<section class="sheet" id="buildSheet" aria-label="Build">
+  <div class="sheet-head"><h2>Build</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <div class="tabs" data-tabs="build">
+    <button class="tab on" data-pane="b-campus">Campus</button>
+    <button class="tab" data-pane="b-ped">Pedagogy</button>
+    <button class="tab" data-pane="b-admin">Admin</button>
+  </div>
+  <div class="sheet-body">
+    <div class="pane on" id="b-campus"></div>
+    <div class="pane" id="b-ped"></div>
+    <div class="pane" id="b-admin"></div>
+  </div>
+</section>
+
+<section class="sheet" id="officeSheet" aria-label="Office">
+  <div class="sheet-head"><h2>Office</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <div class="tabs" data-tabs="office">
+    <button class="tab on" data-pane="o-records">Records</button>
+    <button class="tab" data-pane="o-legacy">Legacy</button>
+    <button class="tab" data-pane="o-save">Save</button>
+  </div>
+  <div class="sheet-body">
+    <div class="pane on" id="o-records">
+      <details class="how"><summary>How to play</summary>
+        <p><b>Hold Open Day</b> to welcome new students — they walk in off the street and take a seat in a practice room. Students practise on their own; when the <b>exam bus</b> pulls up, send anyone at 100%+ readiness. Results come back with the bus: passes pay fees and renown, and hold past 100% for a shot at a High Distinction.</p>
+        <p>Motivation slips over time. Unmotivated students wander out to the courtyard instead of practising — tap one to give them a pep talk. Leave them sulking too long and they walk out the gate for good. Take a student all the way to <b>LMusA</b> and they graduate as an Alumnus.</p>
+        <p>Tap the dashed plot to build a practice room. Watch the campus: a busy one is a healthy one.</p>
+      </details>
+      <div class="sect">Ledger</div>
+      <div class="stat-grid" id="statGrid"></div>
+      <div class="sect">Academy log</div>
+      <div class="card log" id="logBox"></div>
+    </div>
+    <div class="pane" id="o-legacy">
+      <div class="card legacy-hero">
+        <div class="l">Legacy held</div>
+        <div class="n mono" id="legacyBig">0</div>
+        <p>Each Legacy point permanently raises practice and exam fees by 10%. Earn it by founding a new campus — trading in this one, its students and its buildings. Alumni become Legacy; the honour board stays.</p>
+      </div>
+      <div class="card"><div class="shop">
+        <div><div class="shop-name" id="prestigeName">Found a new campus</div><div class="shop-desc" id="prestigeInfo"></div></div>
+        <button class="buy" id="prestigeBtn">Found</button>
+      </div></div>
+      <div class="sect">Honour board — graduates</div>
+      <div class="card" id="gradBoard"></div>
+    </div>
+    <div class="pane" id="o-save">
+      <p class="note" id="saveNote">The game saves itself in this browser every few seconds. Use a save code to move your academy to another device.</p>
+      <textarea class="save" id="saveBox" spellcheck="false" placeholder="Save code appears here — or paste one to load (v2 save codes work too)"></textarea>
+      <div class="row2"><button class="btn ink" id="exportBtn">Copy save code</button><button class="btn line" id="importBtn">Load code</button></div>
+      <div class="row2"><button class="btn red" id="resetBtn">Start over</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="sheet small" id="stuSheet" aria-label="Student">
+  <div class="sheet-head">
+    <div class="stu-title"><span id="stuIco"></span><span class="serif" id="stuName"></span><span class="talent" id="stuTalent"></span></div>
+    <span class="grade-pill" id="stuGrade"></span>
+    <button class="x" data-close aria-label="Close">×</button>
+  </div>
+  <div class="sheet-body">
+    <div class="lbl-row"><span>Readiness</span><span class="mono" id="stuReady">0%</span></div>
+    <svg class="staff-svg" viewBox="0 -1 197 64" aria-hidden="true">
+      <path class="staff-clef" transform="translate(8,36) scale(0.03,-0.03)" d="@@CLEF@@"/>
+      <line class="staff-line" x1="34" y1="6" x2="187" y2="6"/>
+      <line class="staff-line" x1="34" y1="16" x2="187" y2="16"/>
+      <line class="staff-line" x1="34" y1="26" x2="187" y2="26"/>
+      <line class="staff-line" x1="34" y1="36" x2="187" y2="36"/>
+      <line class="staff-line" x1="34" y1="46" x2="187" y2="46"/>
+      <line class="staff-cap" x1="34" y1="4" x2="34" y2="48"/>
+      <g id="stuNotes"></g>
+    </svg>
+    <div class="lbl-row"><span>Motivation</span><span class="mono" id="stuMotV">0%</span></div>
+    <div class="mbar" id="stuMot"><i></i></div>
+    <div class="stu-status" id="stuStatus"></div>
+    <div class="row2"><button class="btn pep" id="stuPep">Pep talk</button><button class="btn brass" id="stuEnter">Enter exam</button></div>
+  </div>
+</section>
+
+<script>@@THREE@@</script>
+<script>
+@@JS@@
+</script>
+</body>
+</html>

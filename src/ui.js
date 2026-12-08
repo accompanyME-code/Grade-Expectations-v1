@@ -1,0 +1,377 @@
+/* ══════════════════════════════════════════════════════════
+   DOM UI
+══════════════════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+function toast(msg, tone=""){
+  const t = document.createElement("div");
+  t.className = "toast "+tone; t.innerHTML = msg;
+  $("toasts").appendChild(t);
+  while ($("toasts").children.length > 3) $("toasts").firstChild.remove();
+  requestAnimationFrame(()=>t.classList.add("show"));
+  setTimeout(()=>{ t.classList.remove("show"); setTimeout(()=>t.remove(), 350); }, 3400);
+}
+let tickerT = null;
+function ticker(text, pen=false){
+  const el = $("ticker");
+  el.textContent = text; el.classList.toggle("pen", pen); el.classList.add("show");
+  clearTimeout(tickerT); tickerT = setTimeout(()=>el.classList.remove("show"), 6000);
+}
+function renderFx(){
+  const box = $("fxRow"); box.innerHTML = "";
+  if (S.strike){ const d = document.createElement("span"); d.className = "fx bad"; d.textContent = "⚠ Staff unpaid — practice ×0.6"; box.appendChild(d); }
+  for (const f of S.fx){
+    const d = document.createElement("span");
+    d.className = "fx " + ((f.practice&&f.practice>1)||(f.fees&&f.fees>1) ? "good" : "bad");
+    d.textContent = f.label; box.appendChild(d);
+  }
+}
+function renderHud(){
+  $("rMoney").textContent = fm$(S.money);
+  $("rRenown").textContent = fmt(S.renown);
+  $("rStu").textContent = `${S.students.length}/${capacity()}`;
+  $("rAlumBox").style.display = (S.alumni||S.legacy) ? "" : "none";
+  $("rAlum").textContent = S.legacy ? `${S.alumni}·${S.legacy}L` : S.alumni;
+  $("tierName").textContent = campusLabel();
+  const p = seasonPos(), open = windowOpen(), P = CONFIG.SEASON_PERIOD, Wn = CONFIG.SEASON_WINDOW;
+  $("season").classList.toggle("open", open);
+  if (S.bus.phase === "away"){
+    $("seasonT").textContent = "Bus at the exam centre";
+    $("seasonC").textContent = `back in ${Math.ceil(S.bus.t)}s`;
+    $("seasonBar").style.width = (100*(1-S.bus.t/CONFIG.BUS_TRIP))+"%";
+  } else if (open){
+    $("seasonT").textContent = "Exam bus boarding";
+    $("seasonC").textContent = `leaves in ${Math.ceil(P-p)}s`;
+    $("seasonBar").style.width = (100*(P-p)/Wn)+"%";
+  } else {
+    $("seasonT").textContent = "Next exam session";
+    $("seasonC").textContent = `in ${Math.ceil(P-Wn-p)}s`;
+    $("seasonBar").style.width = (100*p/(P-Wn))+"%";
+  }
+  // dock
+  const full = S.students.length >= capacity();
+  const enqN = Math.floor(S.enq);
+  $("holdBtn").classList.toggle("full", full);
+  $("enqTxt").textContent = full ? "rooms full" : `${enqN}/${enqMax()} waiting`;
+  $("holdRing").setAttribute("stroke-dashoffset", (314.16*(1 - S.enq/enqMax())).toFixed(1));
+  $("holdBtn").classList.toggle("pulse", S.stats.enrolled < 3 && !full);
+  $("masterBtn").disabled = S.masterCd>0 || !S.students.length;
+  $("masterBtn").textContent = S.masterCd>0 ? `Masterclass ${Math.ceil(S.masterCd)}s` : "Masterclass";
+  const rc = recitalCost();
+  $("recitalBtn").style.display = S.b.hall ? "" : "none";
+  $("recitalBtn").disabled = S.recitalCd>0 || S.money<rc || !S.students.length;
+  $("recitalBtn").textContent = S.recitalCd>0 ? `Recital ${Math.ceil(S.recitalCd)}s` : `Recital ${fm$(rc)}`;
+  const rdy = open ? readyCount() : 0;
+  $("sendBtn").style.display = rdy ? "" : "none";
+  $("sendBtn").textContent = `🚌 Send ${rdy} ready to exams`;
+  $("buildDot").classList.toggle("on", anythingAffordable());
+  $("officeDot").classList.toggle("on", canPrestige());
+}
+function anythingAffordable(){
+  if (S.rooms < MAX_ROOMS && S.money >= roomCost()) return true;
+  if (S.money >= teacherCost() && S.students.length > supervises()) return true;
+  for (const f of FACILITIES) if (S.b[f.id] < f.max && S.money >= fCost(f)) return true;
+  for (const x of RESEARCH) if (S.r[x.id] < x.max && S.money >= rCost(x)) return true;
+  for (const a of AUTOMATIONS) if (!S.auto[a.id] && S.renown >= a.renown && S.money >= a.cash) return true;
+  return false;
+}
+
+/* ── sheets ── */
+let openSheet = null, sheetDirty = true, stuOpen = null;
+function showSheet(id){
+  for (const s of document.querySelectorAll(".sheet")) s.classList.toggle("open", s.id===id);
+  $("scrim").classList.toggle("on", !!id);
+  openSheet = id; sheetDirty = true;
+  if (id !== "stuSheet") stuOpen = null;
+  if (id) sndClick();
+}
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick = ()=>showSheet(null));
+$("scrim").onclick = ()=>showSheet(null);
+document.querySelectorAll(".tabs").forEach(tabs=>{
+  tabs.querySelectorAll(".tab").forEach(t=>t.onclick = ()=>{
+    tabs.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on", x===t));
+    const body = tabs.nextElementSibling;
+    body.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on", p.id===t.dataset.pane));
+    sheetDirty = true;
+  });
+});
+function lvBar(n, max){ if (max>12) return ""; let h = '<div class="lv">'; for (let i=0;i<max;i++) h += `<i class="${i<n?"on":""}"></i>`; return h+"</div>"; }
+function shopRow(name, sub, desc, btn, disabled, owned, onclick, extra=""){
+  const row = document.createElement("div"); row.className = "shop";
+  row.innerHTML = `<div><div class="shop-name">${name} <small>${sub}</small></div><div class="shop-desc">${desc}</div>${extra}</div><button class="buy${owned?" owned":""}">${btn}</button>`;
+  const b = row.querySelector("button"); b.disabled = disabled; if (!owned) b.onclick = ()=>{ onclick(); sheetDirty = true; renderSheets(true); };
+  return row;
+}
+function renderSheets(force=false){
+  if (!openSheet || (!sheetDirty && !force)) return;
+  sheetDirty = false;
+  if (openSheet === "buildSheet"){
+    const camp = $("b-campus"); camp.innerHTML = "";
+    const c1 = document.createElement("div"); c1.className = "card";
+    const maxed = S.rooms >= MAX_ROOMS;
+    c1.appendChild(shopRow("Practice Room", `· ${S.rooms}/${MAX_ROOMS}`, `+${roomCap()} student places. Appears on the next dashed plot.`, maxed?"Full":fm$(roomCost()), maxed || S.money<roomCost(), maxed, buyRoom));
+    const cov = Math.min(S.students.length, supervises());
+    c1.appendChild(shopRow("Hire Teacher", `· ${S.teachers} on staff`, `Supervises ${CONFIG.TEACHER_COVERS} students (now ${cov}/${S.students.length} supervised). Salary ${fm$(salaryTotal()+CONFIG.TEACHER_SALARY*Math.pow(CONFIG.TEACHER_SALARY_G,S.teachers))}/s after hire.`, fm$(teacherCost()), S.money<teacherCost(), false, hireTeacher));
+    camp.innerHTML = '<div class="sect">Rooms &amp; staff</div>'; camp.appendChild(c1);
+    const c2 = document.createElement("div"); c2.className = "card";
+    for (const f of FACILITIES){
+      const n = S.b[f.id], done = n >= f.max;
+      c2.appendChild(shopRow(f.name, n ? (f.max===1?"· built":`· ${n}/${f.max}`) : "", f.desc, done?"Done":fm$(fCost(f)), done || S.money<fCost(f), done, ()=>buyFacility(f), f.max>1?lvBar(n,f.max):""));
+    }
+    const h = document.createElement("div"); h.className = "sect"; h.textContent = "Facilities";
+    camp.appendChild(h); camp.appendChild(c2);
+
+    const ped = $("b-ped"); ped.innerHTML = '<p class="note">Teaching methods. Cheap to start, they compound.</p>';
+    const c3 = document.createElement("div"); c3.className = "card";
+    for (const x of RESEARCH){
+      const n = S.r[x.id], done = n >= x.max;
+      c3.appendChild(shopRow(x.name, `· ${n}/${x.max}`, x.desc+" per level", done?"Mastered":fm$(rCost(x)), done || S.money<rCost(x), done, ()=>buyResearch(x), lvBar(n,x.max)));
+    }
+    ped.appendChild(c3);
+
+    const adm = $("b-admin"); adm.innerHTML = '<p class="note">Staff who run the place while you\'re busy. Unlocked by renown.</p>';
+    const c4 = document.createElement("div"); c4.className = "card";
+    for (const a of AUTOMATIONS){
+      const owned = S.auto[a.id], locked = S.renown < a.renown;
+      c4.appendChild(shopRow(a.name, "", a.desc + (owned?"":` · needs ${fmt(a.renown)} renown`), owned?"Hired":locked?"🔒 "+fmt(a.renown)+"★":fm$(a.cash), owned || locked || S.money<a.cash, owned, ()=>buyAuto(a)));
+    }
+    adm.appendChild(c4);
+  }
+  if (openSheet === "officeSheet"){
+    const st = S.stats, net = netIncome();
+    $("statGrid").innerHTML = [
+      [S.students.length, "students"], [`${S.teachers}`, "teachers"],
+      [st.passes,"exam passes"],[st.hds,"high distinctions"],[st.fails,"not yets"],[st.dropouts,"dropouts"],
+      [st.recitals,"recitals"],[fm$(st.earned),"lifetime exam fees"],
+      [(net>=0?"+":"")+fm$(net)+"/s","cash flow"],[st.campuses,"campuses founded"],
+    ].map(([v,l])=>`<div class="stat"><b class="mono">${v}</b><span>${l}</span></div>`).join("");
+    if (logDirty){
+      $("logBox").innerHTML = LOG.map(l=>{
+        const mm = Math.floor(l.t/60), ss = Math.floor(l.t%60);
+        return `<div class="log-i ${l.cls}"><span class="t mono">${mm}:${String(ss).padStart(2,"0")}</span>${l.msg}</div>`;
+      }).join("");
+      logDirty = false;
+    }
+    $("legacyBig").textContent = S.legacy;
+    const ok = canPrestige();
+    $("prestigeName").textContent = `Found Campus ${S.stats.campuses+2}`;
+    $("prestigeInfo").textContent = ok ? `Gain +${S.alumni} Legacy (one per alumnus this campus)` : `Needs ${CONFIG.PRESTIGE_MIN_ALUMNI} alumni — you have ${S.alumni}`;
+    $("prestigeBtn").disabled = !ok;
+    if (!prestigeArmed) $("prestigeBtn").textContent = "Found";
+    $("gradBoard").innerHTML = S.grads.length
+      ? S.grads.map(x=>`<div class="grad-row"><span class="serif">${instrumentIcon(x.instrument||"violin",14)} <b>${x.name}</b>, LMusA</span><span style="color:var(--brass)">${talentNotes(x.talent)}</span></div>`).join("")
+      : `<p class="note">No graduates yet. The brass plaque awaits its first name.</p>`;
+    $("saveNote").textContent = storageOK
+      ? "The game saves itself in this browser every few seconds. Use a save code to move your academy to another device."
+      : "This browser isn't letting the game save automatically. Copy your save code somewhere safe, and paste it back to resume.";
+  }
+  if (openSheet === "stuSheet") renderStudent();
+}
+
+/* ── student card ── */
+const STAFF_SLOTS = 8, STAFF_START_X = 48, STAFF_SPACING = 17;
+const STAFF_PITCHES = [
+  {y:56,ledger:true},{y:51},{y:46},{y:41},{y:36},{y:31},{y:26},{y:21},
+];
+function noteMarkup(i){
+  const x = STAFF_START_X + i*STAFF_SPACING, { y, ledger } = STAFF_PITCHES[i];
+  const stemUp = y > 26, x2 = x + (stemUp ? 4 : -4), y2 = stemUp ? y-16 : y+16;
+  return `<g class="staff-note">${ledger?`<line class="staff-ledger" x1="${x-7}" y1="${y}" x2="${x+7}" y2="${y}"/>`:""}`
+    + `<line class="stem" x1="${x2}" y1="${y}" x2="${x2}" y2="${y2}"/>`
+    + `<ellipse cx="${x}" cy="${y}" rx="4" ry="3" transform="rotate(-18 ${x} ${y})"/></g>`;
+}
+let stuNoteCount = -1;
+function openStudent(s){
+  stuOpen = s.id; stuNoteCount = -1;
+  $("stuIco").innerHTML = instrumentIcon(s.instrument, 18);
+  $("stuName").textContent = s.name;
+  $("stuTalent").textContent = talentNotes(s.talent);
+  showSheet("stuSheet"); stuOpen = s.id;
+  renderStudent();
+}
+function renderStudent(){
+  const s = S.students.find(x=>x.id===stuOpen);
+  if (!s){ $("stuStatus").textContent = "No longer enrolled."; $("stuPep").disabled = true; $("stuEnter").disabled = true; return; }
+  const rd = readiness(s);
+  $("stuGrade").textContent = CONFIG.GRADES[s.grade];
+  $("stuGrade").style.background = CONFIG.GRADE_COLORS[s.grade];
+  $("stuReady").textContent = Math.floor(rd*100)+"%";
+  const count = clamp(Math.floor(rd*STAFF_SLOTS), 0, STAFF_SLOTS);
+  if (count !== stuNoteCount){ let h = ""; for (let i=0;i<count;i++) h += noteMarkup(i); $("stuNotes").innerHTML = h; stuNoteCount = count; }
+  $("stuMotV").textContent = Math.floor(s.mot)+"%";
+  $("stuMot").querySelector("i").style.width = s.mot+"%";
+  $("stuMot").classList.toggle("low", s.mot<60 && s.mot>=CONFIG.MOT_LOW);
+  $("stuMot").classList.toggle("crit", s.mot<CONFIG.MOT_LOW);
+  $("stuStatus").textContent =
+    s.onBus ? (S.bus.phase==="away" ? "Sitting the exam. Fingers crossed." : "On the exam bus.") :
+    s.zeroT > 0 ? "Threatening to quit. A pep talk, quickly." :
+    s.slack ? (s.mot < CONFIG.MOT_LOW ? "Sulking in the courtyard." : "Wandering the courtyard instead of practising.") :
+    rd >= 1 ? `Ready for ${CONFIG.GRADES[s.grade]}. Banking extra for a High Distinction.` :
+    `Practising in ${s.room===0 ? "the studio" : "practice room "+(s.room+1)}.`;
+  $("stuPep").disabled = s.pepCd>0 || s.onBus;
+  $("stuPep").textContent = s.pepCd>0 ? `Pep talk (${Math.ceil(s.pepCd)}s)` : "Pep talk";
+  const can = canEnter(s);
+  $("stuEnter").disabled = !can;
+  $("stuEnter").textContent = s.onBus ? "On the bus ✓" : !windowOpen() ? "Bus not here" : rd>=1 ? "Enter exam" : rd>=CONFIG.EXAM_MIN_READY ? "Enter early" : "Not ready";
+}
+$("stuPep").onclick = ()=>{ const s = S.students.find(x=>x.id===stuOpen); if (s) pep(s); renderStudent(); };
+$("stuEnter").onclick = ()=>{ const s = S.students.find(x=>x.id===stuOpen); if (s && enterExam(s)) sndClick(); renderStudent(); };
+
+/* ── controls ── */
+$("buildBtn").onclick = ()=>showSheet(openSheet==="buildSheet" ? null : "buildSheet");
+$("officeBtn").onclick = ()=>showSheet(openSheet==="officeSheet" ? null : "officeSheet");
+$("masterBtn").onclick = masterclass;
+$("recitalBtn").onclick = ()=>recital(false);
+$("sendBtn").onclick = ()=>{ const n = sendReady(); if (n) { sndArp([392,494,587]); } };
+$("muteBtn").onclick = ()=>{ muted = !muted; $("muteBtn").style.opacity = muted ? 0.35 : 1; $("muteBtn").textContent = muted ? "♪̸" : "♪"; };
+let prestigeArmed = false;
+$("prestigeBtn").onclick = ()=>{
+  if (!canPrestige()) return;
+  if (!prestigeArmed){ prestigeArmed = true; $("prestigeBtn").textContent = "Sure?"; setTimeout(()=>{ prestigeArmed = false; sheetDirty = true; }, 3000); return; }
+  prestigeArmed = false; prestige(); showSheet(null); saveLocal();
+};
+$("exportBtn").onclick = ()=>{
+  $("saveBox").value = encodeSave(); $("saveBox").select();
+  const done = ()=>toast("Save code copied");
+  if (navigator.clipboard) navigator.clipboard.writeText($("saveBox").value).then(done, ()=>toast("Save code ready — copy it"));
+  else { try { document.execCommand("copy"); done(); } catch(e){ toast("Save code ready — copy it"); } }
+};
+$("importBtn").onclick = ()=>{
+  try {
+    const o = decodeSave($("saveBox").value);
+    S = loadObject(o); emit("reset", {});
+    applyOffline((Date.now() - (S.t||Date.now()))/1000);
+    renderFx(); saveLocal(); showSheet(null); toast("Save loaded");
+  } catch(e){ toast("That save code didn't parse", "red"); }
+};
+let resetArmed = false;
+$("resetBtn").onclick = ()=>{
+  if (!resetArmed){ resetArmed = true; $("resetBtn").textContent = "Tap again to erase everything"; setTimeout(()=>{ resetArmed=false; $("resetBtn").textContent="Start over"; }, 3000); return; }
+  try { localStorage.removeItem(SAVE_KEY); } catch(e){}
+  LOG.length = 0; S = newGame(); emit("reset", {}); enrolFree(); log("A fresh start. One piano, unreasonable optimism.");
+  showSheet(null); renderFx(); saveLocal(); resetArmed = false; $("resetBtn").textContent = "Start over";
+};
+
+// the hold button
+const hb = $("holdBtn");
+function holdStart(e){ e.preventDefault(); V.holding = true; V.holdAcc = CONFIG.HOLD_GAP; hb.classList.add("on"); ac() && AC.state==="suspended" && AC.resume(); }
+function holdEnd(){ V.holding = false; hb.classList.remove("on"); }
+hb.addEventListener("pointerdown", e=>{ hb.setPointerCapture && hb.setPointerCapture(e.pointerId); holdStart(e); });
+hb.addEventListener("pointerup", holdEnd);
+hb.addEventListener("pointercancel", holdEnd);
+hb.addEventListener("lostpointercapture", holdEnd);
+hb.addEventListener("contextmenu", e=>e.preventDefault());
+window.addEventListener("keydown", e=>{ if ((e.code==="Space"||e.code==="Enter") && document.activeElement===hb && !e.repeat){ holdStart(e); } });
+window.addEventListener("keyup", e=>{ if (e.code==="Space"||e.code==="Enter") holdEnd(); });
+function handleHold(dt){
+  if (!V.holding) return;
+  V.holdAcc += dt;
+  while (V.holdAcc >= CONFIG.HOLD_GAP){
+    V.holdAcc -= CONFIG.HOLD_GAP;
+    if (S.students.length >= capacity()){ if (!V.fullWarned){ toast("Rooms are full — build another practice room."); V.fullWarned = true; setTimeout(()=>V.fullWarned=false, 4000); } V.holdAcc = 0; break; }
+    if (!enrol(false)) { V.holdAcc = 0; break; }
+  }
+}
+
+// taps on the scene (gestures live in view3d.js; a short, still press lands here)
+function sceneTap(cx, cy){
+  ac() && AC.state==="suspended" && AC.resume();
+  const [wx,wy] = toWorld(cx, cy);
+  // surprise
+  if (S.surprise){
+    const [sx,sy] = toScreen(S.surprise.x, S.surprise.y, 1);
+    if (Math.hypot(sx-cx, sy-cy) < 24){
+      const got = collectSurprise();
+      if (got){ floatText(got.x, got.y-4, got.label, "#6E4E0E", { size:13, life:2 }); sndArp([523,659,784]); }
+      return;
+    }
+  }
+  // nearest student, measured on screen against the middle of their body
+  let best = null, bd = Math.max(22, 2.2*V.cam.z);
+  for (const a of V.agents.values()){
+    if (a.hidden) continue;
+    const [sx,sy] = toScreen(a.x, a.y, 3);
+    const d = Math.hypot(sx-cx, sy-cy);
+    if (d < bd){ bd = d; best = a; }
+  }
+  if (best){
+    const s = S.students.find(x=>x.id===best.id);
+    if (s){
+      if (s.slack && s.pepCd<=0){ pep(s); return; }      // tap a slacker = quick pep talk
+      openStudent(s); return;
+    }
+  }
+  // the next plot (its outline, or its floating label)
+  if (S.rooms < MAX_ROOMS){
+    const sl = ROOM_SLOTS[S.rooms];
+    const [lx,ly] = toScreen(sl.x+sl.w/2, sl.y+sl.h/2+4, 9.5);
+    const onLabel = Math.abs(lx-cx) < 50 && cy > ly-34 && cy < ly+8;
+    if (onLabel || (wx>=sl.x && wx<=sl.x+sl.w && wy>=sl.y && wy<=sl.y+sl.h)){
+      if (!buyRoom()) toast(`A practice room costs ${fm$(roomCost())}.`);
+    }
+  }
+}
+
+/* ══════════════════════════════════════════════════════════
+   BOOT & LOOP
+══════════════════════════════════════════════════════════ */
+function boot(){
+  let loaded = false;
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw){ S = loadObject(JSON.parse(raw)); loaded = true; }
+  } catch(e){ S = null; }
+  if (!S){ S = newGame(); }
+  emit = onGameEvent;
+  if (loaded){
+    log("The academy reopens.");
+    applyOffline((Date.now() - (S.t||Date.now()))/1000);
+  } else {
+    enrolFree();
+    log("The academy opens. One student, one piano, one council grant, unreasonable optimism.");
+    setTimeout(()=>ticker("Hold Open Day to welcome students in off the street."), 1200);
+  }
+  init3D(); resize(); renderFx(); renderHud();
+  requestAnimationFrame(frame);
+}
+let lastT = performance.now(), acc = 0, uiAcc = 0, saveAcc = 0, hiddenAt = null;
+function frame(now){
+  let dt = (now - lastT)/1000; lastT = now;
+  dt = Math.min(dt, 0.25);
+  V.t += dt;
+  acc += dt;
+  while (acc >= 0.1){ tick(0.1); acc -= 0.1; }
+  handleHold(dt);
+  stepCamera(dt);
+  ambient(dt);
+  syncAgents(dt); updateExtras(dt); updateCars(dt); updateFloaters(dt);
+  render();
+  uiAcc += dt;
+  if (uiAcc > 0.2){ uiAcc = 0; renderHud(); if (openSheet) { if (openSheet !== "buildSheet") sheetDirty = true; renderSheets(); } }
+  saveAcc += dt;
+  if (saveAcc > CONFIG.AUTOSAVE_S){ saveAcc = 0; saveLocal(); }
+  requestAnimationFrame(frame);
+}
+// refresh shop affordability without rebuilding rows every frame
+setInterval(()=>{ if (openSheet === "buildSheet") { sheetDirty = true; renderSheets(); } }, 700);
+document.addEventListener("visibilitychange", ()=>{
+  if (document.hidden){ hiddenAt = Date.now(); saveLocal(); holdEnd(); }
+  else if (hiddenAt){
+    const away = (Date.now() - hiddenAt)/1000; hiddenAt = null;
+    if (away > 30) applyOffline(away);
+    else for (let t=0; t<away; t+=0.1) tick(0.1);
+    lastT = performance.now();
+  }
+});
+window.addEventListener("pagehide", saveLocal);
+window.addEventListener("resize", resize);
+document.getElementById("recenterBtn").addEventListener("click", ()=>{
+  V.userCam = false; document.getElementById("recenterBtn").style.display = "none"; fitCamera();
+});
+
+/* ── test/simulation hook ── */
+window.__GE = { get S(){ return S; }, set S(v){ S = v; }, tick, newGame, enrol, buyRoom, hireTeacher, buyFacility, buyResearch, buyAuto,
+  sendReady, masterclass, recital, pep, prestige, canPrestige, readiness, capacity, roomCost, teacherCost, fCost, rCost,
+  supervises, netIncome, windowOpen, FACILITIES, RESEARCH, AUTOMATIONS, CONFIG, MAX_ROOMS, enrolFree,
+  setEmit: f=>{ emit = f; } };
+
+if (SIM_ONLY){ S = newGame(); } else boot();

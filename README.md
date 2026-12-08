@@ -4,12 +4,21 @@ A music academy idle game. Grow a single home piano studio into a busy campus:
 hold **Open Day** to welcome students, build practice rooms, keep motivation up,
 and send ready students off on the exam bus.
 
+The campus is a roofless low-poly 3D diorama (Three.js): drag to pan, pinch or
+scroll to zoom, tap a student to see their card. Students carry instrument cases
+on the move and play their instruments in the practice rooms.
+
 Play it by opening `index.html` in any browser. It is one self-contained file
-with no external assets, so it runs unchanged on GitHub Pages.
+with no external assets (Three.js is inlined), so it runs unchanged on GitHub Pages.
 
 ## Working on it
 
-- `src/game.html` — the source.
+- `src/page.html` — markup and CSS.
+- `src/logic.js` — game rules only (runs headless with `?sim`).
+- `src/view-shared.js` — people, traffic, the bus, floaters, sound, event handling.
+- `src/view3d.js` — the Three.js renderer, camera and gestures.
+- `src/ui.js` — HUD, sheets, controls, boot and the main loop.
+- `vendor/three.min.js` — Three.js r149 (MIT, licence alongside).
 - `build.js` — builds `index.html` from the source, pulling the reused text
   (student names, excuses, examiner remarks), instrument icons and the Bravura
   treble clef straight out of `legacy/v2.3.html` so they are never retyped.
