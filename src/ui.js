@@ -108,7 +108,7 @@ function renderSheets(force=false){
     const camp = $("b-campus"); camp.innerHTML = "";
     const c1 = document.createElement("div"); c1.className = "card";
     const maxed = S.rooms >= MAX_ROOMS;
-    c1.appendChild(shopRow("Practice Room", `· ${S.rooms}/${MAX_ROOMS}`, `+${roomCap()} student places. Appears on the next dashed plot.`, maxed?"Full":fm$(roomCost()), maxed || S.money<roomCost(), maxed, buyRoom));
+    c1.appendChild(shopRow("Practice Room", `· ${S.rooms}/${MAX_ROOMS}`, `A practice room for one more student. Appears on the next dashed plot.`, maxed?"Full":fm$(roomCost()), maxed || S.money<roomCost(), maxed, buyRoom));
     const cov = Math.min(S.students.length, supervises());
     c1.appendChild(shopRow("Hire Teacher", `· ${S.teachers} on staff`, `Supervises ${CONFIG.TEACHER_COVERS} students (now ${cov}/${S.students.length} supervised). Salary ${fm$(salaryTotal()+CONFIG.TEACHER_SALARY*Math.pow(CONFIG.TEACHER_SALARY_G,S.teachers))}/s after hire.`, fm$(teacherCost()), S.money<teacherCost(), false, hireTeacher));
     camp.innerHTML = '<div class="sect">Rooms &amp; staff</div>'; camp.appendChild(c1);
@@ -343,7 +343,7 @@ function frame(now){
   handleHold(dt);
   stepCamera(dt);
   ambient(dt);
-  syncAgents(dt); updateExtras(dt); updateCars(dt); updateFloaters(dt);
+  updateRecital(dt); syncAgents(dt); updateExtras(dt); updateCars(dt); updateFloaters(dt);
   render();
   uiAcc += dt;
   if (uiAcc > 0.2){ uiAcc = 0; renderHud(); if (openSheet) { if (openSheet !== "buildSheet") sheetDirty = true; renderSheets(); } }

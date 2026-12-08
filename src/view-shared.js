@@ -23,14 +23,56 @@ const COAT_COLS = ["#5B6B7A","#7A5B4F","#4F6B5B","#8A8378","#6B5B7A","#3F4650"];
 /* ── agents ── */
 function goalKey(s){
   if (s.onBus) return "bus";
-  if (S.recitalShow > 0 && S.b.hall){
-    const idx = V.recitalIdx.get(s.id);
-    if (idx !== undefined) return "hall:"+idx;
+  const R = V.recital;
+  if (R && S.b.hall){
+    const idx = R.perf.indexOf(s.id);
+    if (idx >= 0) return (R.on === s.id ? "stage:" : "hall:")+idx;
   }
   if (s.slack) return "court:"+s.id+":"+Math.floor((S.stats.playSec + (s.id%7)*1.7)/9);
-  return "room:"+s.room+":"+s.seat;
+  return "room:"+s.room+":"+(s.instrument === "piano" ? 1 : 0);
 }
-V.recitalIdx = new Map();
+V.recital = null;
+// The recital, as staged on screen: performers take the front row, then one at a
+// time climb onto the stage, play and sit down again. When the last has played,
+// the audience files out and the performers go back to practice.
+function updateRecital(dt){
+  const R = V.recital; if (!R) return;
+  R.t += dt;
+  const here = id => { const a = V.agents.get(id); return a && !a.hidden ? a : null; };
+  if (R.on !== null){
+    const a = here(R.on);
+    if (!a){ R.on = null; R.gap = 0.4; return; }
+    if (!a.path.length && a.goal.startsWith("stage")){
+      R.playT += dt;
+      R.noteAcc = (R.noteAcc||0) + dt;
+      if (R.noteAcc > 0.3){ R.noteAcc = 0; noteBurst(a.x + rand(-2,2), a.y - 2, a.color); }
+      if (R.playT > 3.2){
+        R.on = null; R.gap = 0.9;
+        for (let i=0;i<4;i++) floatText(rand(HALL.x+12, HALL.x+58), rand(HALL.y+40, HALL.y+80), "👏", "#6E4E0E", { size:12, life:1.2, t:-i*0.12 });
+        if (!V.reduced) sndArp([523,659]);
+      }
+    }
+    return;
+  }
+  R.gap -= dt;
+  if (R.gap > 0) return;
+  // whoever is seated and hasn't played goes next, so late arrivals don't hold things up
+  const left = R.perf.filter(id => !R.played.has(id) && here(id));
+  if (!left.length || R.t > 120){
+    V.recital = null;
+    floatText(HALL.x+HALL.w/2, HALL.y+40, "Bravo!", "#6E4E0E", { size:15, life:2.4, serif:true });
+    return;
+  }
+  // the show starts once most of the audience is in their seats
+  if (!R.started){
+    const aud = V.extras.filter(e=>e.untilRecital), sat = aud.filter(e=>e.seated).length;
+    if (sat < aud.length*0.8 && R.t < 35) return;
+    R.started = true;
+  }
+  const ready = left.find(id => { const a = here(id); return !a.path.length && a.goal.startsWith("hall"); });
+  if (ready === undefined) return;
+  R.on = ready; R.played.add(ready); R.playT = 0;
+}
 function makeAgent(s, x, y){
   return { id:s.id, x, y, path:[], goal:null, hidden:false,
     color: instrumentOf(s.instrument).color, skin: SKINS[hash(s.id*3)%SKINS.length],
@@ -94,8 +136,15 @@ function updateExtras(dt){
   for (const e of V.extras){
     if (e.wait > 0){ e.wait -= dt; continue; }
     e.hideWhileWaiting = false;
+    if (e.untilRecital && !e.path.length){
+      // in their seat for the whole show; when it ends, a few at a time get up and go
+      e.seated = true;
+      if (V.recital) continue;
+      e.untilRecital = false; e.wait = rand(0.2, 3); continue;
+    }
+    if (e.path.length) e.seated = false;
     moveAgent(e, dt); e.ttl -= dt;
-    if (!e.path.length && e.then){ e.path = e.then(); e.then = null; if (e.hold) { e.wait = e.hold; e.hold = 0; } }
+    if (!e.path.length && e.then && !e.untilRecital){ e.path = e.then(); e.then = null; if (e.hold) { e.wait = e.hold; e.hold = 0; } }
   }
   V.extras = V.extras.filter(e => e.ttl > 0 && (e.path.length || e.then || e.wait > 0 || e.stay));
 }
@@ -253,32 +302,35 @@ function onGameEvent(type, d){
       break;
     }
     case "recital": {
-      V.recitalIdx = new Map();
-      const perf = S.students.filter(s=>!s.onBus).slice(0, 32);
-      perf.forEach((s,i)=>V.recitalIdx.set(s.id, i));
-      const aud = Math.min(40, 6 + Math.round(S.students.length*0.6));
+      // up to seven performers, one of each instrument where possible
+      const pool = S.students.filter(s=>!s.onBus).sort((a,b)=>b.grade-a.grade || a.id-b.id), perf = [], seen = new Set();
+      for (const s of pool) if (perf.length < HALL_COLS && !seen.has(s.instrument)){ perf.push(s.id); seen.add(s.instrument); }
+      for (const s of pool) if (perf.length < HALL_COLS && !perf.includes(s.id)) perf.push(s.id);
+      V.recital = { perf, on:null, played:new Set(), t:0, gap:1.5, playT:0 };
+      // the audience: families walk in from the street and take the rows behind
+      const aud = Math.min(HALL_COLS*(HALL_ROWS-1), 6 + Math.round(S.students.length*0.6));
       for (let i=0;i<aud;i++){
-        const seat = hallSeat(32 + (i%40));
-        spawnExtra({ x: 200 + (Math.random()<0.5?-1:1)*rand(30,110), y: 595, wait: i*0.12, hideWhileWaiting:true, fade:true,
-          path: [[200,592],[200,586],F,[LW,562],[LW,513],[78,513],seat], speed: 26,
-          then: ()=>[[78,513],[LW,513],[LW,562],F].concat(leaverPath()), hold: CONFIG.RECITAL_SHOW - 9, ttl: 80, phone: Math.random() < 0.45 });
+        const seat = HALL_COLS + i, inPath = hallPath(seat), out = inPath.slice(0, -1).reverse();
+        spawnExtra({ x: 200 + (Math.random()<0.5?-1:1)*rand(30,110), y: 595, wait: i*0.18, hideWhileWaiting:true, fade:true,
+          path: [[200,592],[200,586]].concat(inPath), speed: 26, untilRecital:true,
+          then: ()=>out.concat(leaverPath()), ttl: 400, phone: Math.random() < 0.45 });
       }
       floatText(HALL.x+HALL.w/2, HALL.y-4, "Recital!", "#6E4E0E", { size:14, life:2.4, serif:true });
       sndArp([330,392,494]); break;
     }
     case "masterclass": {
-      for (let i=0;i<S.rooms;i++){ const s = ROOM_SLOTS[i]; setTimeout(()=>noteBurst(s.x+s.w/2, s.y+s.h/2, "#A87B1F"), i*40); }
+      S.students.slice(0, 60).forEach((st,i)=>{ const s = ROOM_SLOTS[st.room]; if (s) setTimeout(()=>noteBurst(s.x+s.w/2, s.y+s.h/2, "#A87B1F"), i*25); });
       sndArp([392,494]); break;
     }
     case "built": {
-      if (d.what === "room"){ V.built[d.i] = V.t; const s = ROOM_SLOTS[d.i]; floatText(s.x+s.w/2, s.y+s.h/2, `+${roomCap()} places`, "#6E4E0E", { size:12 }); }
+      if (d.what === "room"){ V.built[d.i] = V.t; const s = ROOM_SLOTS[d.i]; floatText(s.x+s.w/2, s.y+s.h/2, "Room ready", "#6E4E0E", { size:12 }); }
       V.staticDirty = true; fitCamera(); sndClick(); sheetDirty = true;
       break;
     }
     case "event": toast(d.e.txt); renderFx(); break;
     case "fx": renderFx(); break;
     case "excuse": ticker(d.text); break;
-    case "reset": V.agents.clear(); V.extras = []; V.floaters = []; V.built = {}; V.busLeaveAt = null; V.staticDirty = true; fitCamera(); sheetDirty = true; break;
+    case "reset": V.recital = null; V.agents.clear(); V.extras = []; V.floaters = []; V.built = {}; V.busLeaveAt = null; V.staticDirty = true; fitCamera(); sheetDirty = true; break;
     case "tier": V.staticDirty = true; toast(`🏛 Your academy is now a <b>${d.name}</b>.`, "gold"); sndArp([262,330,392,523,659,784]);
       floatText(200, 470, d.name+"!", "#6E4E0E", { size:17, life:3.2, rise:34, serif:true }); break;
     case "prestige": toast(`Campus ${S.stats.campuses+1} founded — +${d.gain} Legacy`, "gold"); sndArp([262,330,392,523,659]); break;

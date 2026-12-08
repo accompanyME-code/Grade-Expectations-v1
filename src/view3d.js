@@ -44,7 +44,8 @@ const FOREST = (()=>{
   }
   return out;
 })();
-const SLOT_TREES = ROOM_SLOTS.map((s,i)=>areaTrees(s, 900+i, s.w*s.h>3000 ? 4 : 3));
+// one tree on most cell plots, so the woods thin out as the wings grow
+const SLOT_TREES = ROOM_SLOTS.map((s,i)=> i===0 ? [] : areaTrees(s, 900+i, hash(i*7+3)%5 < 3 ? 1 : 0).map(t=>Object.assign(t,{ r: 3.4+t.r*0.25 })));
 const GARDEN_W = areaTrees({ x:90, y:474, w:56, h:80 }, 77, 4);
 const GARDEN_E = areaTrees({ x:254, y:522, w:54, h:32 }, 78, 2);
 const HALL_TREES = areaTrees(HALL, 79, 5), PARK_TREES = areaTrees(PARK, 80, 5), LIB_TREES = areaTrees(LIB, 81, 7), SHED_TREES = areaTrees(SHED, 82, 2);
@@ -116,7 +117,8 @@ function tree(b, t, shadowBlob=true){
 }
 
 /* ── walls with a door gap ── */
-const WALL_H = 3.8, WALL_T = 1.1;
+const WALL_H = 3.8;
+let WALL_T = 1.1;
 function wallsFor(b, r, doors, H=WALL_H, hex=PAL.wall, cap=PAL.wallCap){
   // doors: [{side:"L"|"R"|"T"|"B", at:coord, gap}]
   const segs = { T:[[r.x, r.x+r.w]], B:[[r.x, r.x+r.w]], L:[[r.y, r.y+r.h]], R:[[r.y, r.y+r.h]] };
@@ -137,9 +139,9 @@ function floorPlanks(b, r, hexA, hexB){
 }
 
 /* ── pianos & furniture ── */
-function upright(b, x, z, yaw){
+function upright(b, x, z, yaw, k=1){
   // front faces +z in local space before yaw
-  const f = (lx,ly,lz,sx,sy,sz,hex)=>{ const c = Math.cos(yaw), s = Math.sin(yaw); b.add(G.box, M(x + lx*c + lz*s, FLOOR_Y+ly+sy/2, z - lx*s + lz*c, sx, sy, sz, yaw), hex); };
+  const f = (lx,ly,lz,sx,sy,sz,hex)=>{ const c = Math.cos(yaw), s = Math.sin(yaw); lx*=k; ly*=k; lz*=k; b.add(G.box, M(x + lx*c + lz*s, FLOOR_Y+ly+sy*k/2, z - lx*s + lz*c, sx*k, sy*k, sz*k, yaw), hex); };
   f(0, 0, 0, 7.2, 4.6, 2.2, PAL.pianoBlack);
   f(0, 2.35, 1.2, 7.2, 0.35, 1.4, PAL.pianoBlack);
   f(0, 2.72, 1.25, 6.6, 0.12, 0.95, PAL.keys);
@@ -183,36 +185,73 @@ function sideYaw(side){ return { R:-Math.PI/2, L:Math.PI/2, T:0, B:Math.PI }[sid
 
 /* ── campus build (rebuilt whenever something is built) ── */
 const RUG_COLS = ["#9E2B25","#3D6E8C","#6B3550","#A87B1F","#2E6B6B","#54507A"];
-function buildRoom(b, slot, i){
-  floorPlanks(b, slot, i%2 ? PAL.floorA : PAL.floorB, PAL.plank);
-  const side = doorSide(slot.kind), yaw = sideYaw(side);
-  // rug in the middle
-  bx(b, slot.x+slot.w/2, FLOOR_Y, slot.y+slot.h/2, slot.w*0.5, 0.06, slot.h*0.45, RUG_COLS[hash(i*7)%RUG_COLS.length]);
-  // piano against the wall opposite the door
-  const inset = 2.2;
-  let px = slot.x+slot.w/2, pz = slot.y+slot.h/2;
-  if (side==="R") px = slot.x+inset; else if (side==="L") px = slot.x+slot.w-inset;
-  else if (side==="T") pz = slot.y+slot.h-inset; else pz = slot.y+inset;
-  // the piano's front faces into the room (away from its wall)
-  const pYaw = yaw + Math.PI;
-  if (i < S.b.piano){
-    const off = 8.8, ox = Math.sin(pYaw)*off, oz = Math.cos(pYaw)*off;
-    grand(b, px+ox, pz+oz, pYaw, 0.85);
-  } else upright(b, px, pz, pYaw);
-  // music stand in front of each seat, facing the piano wall
-  const cap = roomCap();
-  for (let j=0;j<cap;j++){
-    const [sx,sz] = seatPos(slot, j, cap);
-    musicStand(b, sx + Math.sin(yaw)*2.6, sz + Math.cos(yaw)*2.6, yaw + Math.PI);
-  }
-  // a shelf or a potted plant for variety
-  const corner = hash(i*11)%4;
-  const cx = corner%2 ? slot.x+3.5 : slot.x+slot.w-3.5, cz = corner<2 ? slot.y+3.5 : slot.y+slot.h-3.5;
-  bx(b, cx, FLOOR_Y, cz, 2.2, 1.6, 2.2, "#B07A52");
-  b.add(G.ico, M(cx, FLOOR_Y+3, cz, 3.4, 3.2, 3.4), "#5E8A68");
-  wallsFor(b, slot, [{ side:doorSideOf(slot), at: side==="L"||side==="R" ? slot.door[1] : slot.door[0] }]);
+const POSTERS = ["#C8463A","#3B7DB8","#E0A63A","#4C9A6A","#8A5BB0","#E8E2D4"];
+// a single-person practice room: one upright against the back wall, one music stand
+function buildCell(b, slot, i){
+  slab(b, slot, 0, FLOOR_Y, i%2 ? PAL.floorA : PAL.floorB);
+  const side = slot.side, yaw = sideYaw(side);              // yaw faces the piano wall
+  const fx = Math.sin(yaw), fz = Math.cos(yaw);              // unit vector toward the piano wall
+  const cx = slot.x+slot.w/2, cz = slot.y+slot.h/2, half = (side==="L"||side==="R" ? slot.w : slot.h)/2;
+  const at = d => [cx + fx*(half-d), cz + fz*(half-d)];      // a point d units out from the piano wall
+  const k = 0.95, [px,pz] = at(1.1*k+0.5);
+  upright(b, px, pz, yaw+Math.PI, k);
+  // the music stand sits a little to one side so the player reads across it
+  const [sx,sz] = at(7.1), lat = 2.3;
+  musicStand(b, sx + fz*lat, sz - fx*lat, yaw+Math.PI);
+  // a small rug and, now and then, a poster or a pot plant by the door
+  const [rx,rz] = at(9.4);
+  bx(b, rx, FLOOR_Y, rz, side==="L"||side==="R" ? 4.2 : 6, 0.05, side==="L"||side==="R" ? 6 : 4.2, RUG_COLS[hash(i*7)%RUG_COLS.length]);
+  const h = hash(i*11)%5;
+  if (h === 0){ const [qx,qz] = at(11.2); b.add(G.ico, M(qx - fz*3, FLOOR_Y+1.4, qz + fx*3, 1.9, 2.4, 1.9), "#5E8A68"); }
+  if (h === 1){ const [qx,qz] = at(0.75); bx(b, qx - fz*3.2, FLOOR_Y+1.4, qz + fx*3.2, side==="L"||side==="R" ? 0.1 : 1.8, 2.2, side==="L"||side==="R" ? 1.8 : 0.1, POSTERS[hash(i)%POSTERS.length]); }
+  WALL_T = 0.6;
+  wallsFor(b, slot, [{ side, at: side==="L"||side==="R" ? slot.door[1] : slot.door[0], gap:3.6 }]);
+  WALL_T = 1.1;
 }
-function doorSideOf(slot){ return doorSide(slot.kind); }
+// the founder's studio in the house: bigger, with a grand once you've bought one
+function buildStudio(b, slot){
+  floorPlanks(b, slot, PAL.floorA, PAL.plank);
+  bx(b, slot.x+slot.w/2+4, FLOOR_Y, slot.y+slot.h/2, 30, 0.06, 44, RUG_COLS[0]);
+  const [qx,qz] = seatPos(slot, 1);
+  if (S.b.piano) grand(b, qx, qz - 3.4*0.85, 0, 0.85);
+  else upright(b, qx, qz - 3.6*0.95, 0, 0.95);
+  const [sx,sz] = seatPos(slot, 0);
+  musicStand(b, sx + 2.6, sz, -Math.PI/2);
+  bx(b, slot.x+slot.w-3.5, FLOOR_Y, slot.y+6, 2.4, 6, 9, "#7A5B4F");                // bookcase
+  for (let j=0;j<4;j++) bx(b, slot.x+slot.w-3.5, FLOOR_Y+1+j*1.3, slot.y+6, 2.5, 0.9, 8, POSTERS[j]);
+  b.add(G.ico, M(slot.x+4, FLOOR_Y+2.6, slot.y+slot.h-5, 3.6, 3.2, 3.6), "#5E8A68");
+  bx(b, slot.x+4, FLOOR_Y, slot.y+slot.h-5, 2.4, 1.6, 2.4, "#B07A52");
+  wallsFor(b, slot, [{ side:"L", at: slot.door[1] }]);
+}
+// the corridor floor and end walls of each wing, under whichever cells are built
+function buildCorridors(b){
+  const built = new Map();
+  for (let i=1;i<S.rooms;i++){ const sl = ROOM_SLOTS[i]; if (!built.has(sl.wing)) built.set(sl.wing, []); built.get(sl.wing).push(sl); }
+  for (const w of WINGS){
+    const cells = built.get(w.id); if (!cells) continue;
+    const c = wingCor(w);
+    if (w.v){
+      const top = Math.min(...cells.map(sl=>sl.y));
+      bx(b, c, 0, (top + w.y+w.len)/2, COR_W, FLOOR_Y-0.05, w.y+w.len-top, "#D8CDBB");
+      for (let y = top+3; y < w.y+w.len; y += 6) bx(b, c, FLOOR_Y-0.05, y, COR_W-0.4, 0.02, 0.12, "#C9BDA8");
+      // the far end, and a lamp at each end
+      bx(b, c, 0, top-0.3, COR_W+1.2, WALL_H, 0.6, PAL.wall); bx(b, c, WALL_H, top-0.3, COR_W+1.4, 0.35, 0.75, PAL.wallCap);
+      bx(b, c, 0, w.y+w.len+5, COR_W, 0.25, 10, PAL.path);
+      // a sign over the entrance
+      for (const dx of [-COR_W/2-0.4, COR_W/2+0.4]) bx(b, c+dx, 0, w.y+w.len+0.5, 0.5, 6.4, 0.5, PAL.wallCap);
+      bx(b, c, 6.4, w.y+w.len+0.5, COR_W+1.4, 1.4, 0.6, PAL.ink);
+      bx(b, c, 6.6, w.y+w.len+0.85, COR_W-0.6, 1.0, 0.1, PAL.brass);
+    } else {
+      const xs = [...new Set(cells.map(sl=>sl.x))];
+      for (const d of [84,316]){ const k = Math.floor((d-w.x)/CELL_W); xs.push(w.x+k*CELL_W); }
+      for (const x of new Set(xs)) bx(b, x+CELL_W/2, 0, c, CELL_W+0.05, FLOOR_Y-0.05, COR_W, "#D8CDBB");
+      for (const d of [84,316]) bx(b, d, 0, c+COR_W/2+CELL_D/2, 5, 0.25, CELL_D+1, PAL.path);
+      const x1 = Math.min(...xs), x2 = Math.max(...xs)+CELL_W;
+      for (const x of [x1-0.3, x2+0.3]){ bx(b, x, 0, c, 0.6, WALL_H, COR_W+1.2, PAL.wall); bx(b, x, WALL_H, c, 0.75, 0.35, COR_W+1.4, PAL.wallCap); }
+    }
+  }
+}
+function doorSideOf(slot){ return slot.side; }
 function buildHouse(b){
   const r = { x:150, y:470, w:40, h:76 };
   slab(b, r, 0, FLOOR_Y, "#EFE7D6");
@@ -232,11 +271,12 @@ function buildHall(b){
     bx(b, x, FLOOR_Y+1.6, HALL.y+2.6, 5.2, 9, 1.2 + (i%2)*0.6, i%2 ? "#8E2520" : "#A8322B");
   }
   bx(b, HALL.x+HALL.w/2, FLOOR_Y+10.6, HALL.y+2.6, HALL.w-2, 1.2, 2.2, PAL.brass);      // pelmet
-  grand(b, HALL.x+HALL.w/2+8, HALL.y+15.5, Math.PI*0.9, 0.9);
-  for (let i=0;i<72;i++){                                                             // chairs facing the stage
+  grand(b, HALL.x+13, HALL.y+15.5, Math.PI*0.85, 0.9);
+  bx(b, STAGE[0], FLOOR_Y, HALL.y+22.6, 6, 0.8, 1.4, "#4A3628");                       // steps up to the stage
+  for (let i=0;i<HALL_COLS*HALL_ROWS;i++){                                            // chairs facing the stage
     const [x,z] = hallSeat(i);
-    bx(b, x, FLOOR_Y, z+0.6, 2.4, 1.3, 2.0, "#7A2E2A");
-    bx(b, x, FLOOR_Y+1.3, z+1.6, 2.4, 2.0, 0.35, "#7A2E2A");
+    bx(b, x, FLOOR_Y, z+0.5, 2.6, 1.9, 2.2, "#7A2E2A");
+    bx(b, x, FLOOR_Y+1.9, z+1.5, 2.6, 2.4, 0.4, "#7A2E2A");
   }
   wallsFor(b, HALL, [{ side:"R", at:513, gap:8 }], 5.5);
 }
@@ -319,10 +359,12 @@ function buildCampus(){
   // gardens and slot trees
   for (const t of GARDEN_W) tree(b, t);
   for (const t of GARDEN_E) tree(b, t);
-  for (let i=0;i<MAX_ROOMS;i++){
-    if (i < S.rooms) buildRoom(b, ROOM_SLOTS[i], i);
+  buildStudio(b, ROOM_SLOTS[0]);
+  for (let i=1;i<MAX_ROOMS;i++){
+    if (i < S.rooms) buildCell(b, ROOM_SLOTS[i], i);
     else if (i !== S.rooms) for (const t of SLOT_TREES[i]) tree(b, t);
   }
+  buildCorridors(b);
   buildHouse(b);
   if (S.b.hall) buildHall(b); else for (const t of HALL_TREES) tree(b, t);
   if (S.b.dropoff) buildPark(b); else for (const t of PARK_TREES) tree(b, t);
@@ -478,7 +520,7 @@ function figure(f){
   const ph = t*9 + f.phase;
   const bob = walk ? Math.abs(Math.sin(ph))*0.13 : 0;
   const sit = f.pose === "keys" || f.pose === "sit";
-  _e.set(0, f.yaw, 0, "YXZ"); _q.setFromEuler(_e); _p.set(f.x, FLOOR_Y + bob*sc, f.z); _s.set(sc,sc,sc);
+  _e.set(0, f.yaw, 0, "YXZ"); _q.setFromEuler(_e); _p.set(f.x, FLOOR_Y + (f.elev||0) + bob*sc, f.z); _s.set(sc,sc,sc);
   RM.compose(_p,_q,_s);
   const hipY = sit ? 1.35 : 1.9, shY = hipY + 1.55;
   const shirt = f.gown ? "#1E1E24" : f.shirt;
@@ -527,6 +569,11 @@ function figure(f){
       arm(SLx,shY,0, -0.95,shY-1.5,-sw*0.6, shirt); arm(SRx,shY,0, 0.98,shY-1.5,0.05, shirt);
       put("case", RM, L(1.0, shY-1.55-k.h/2, 0.05, 0,0,0, k.w, k.h, k.l), k.c);
     }
+    return;
+  }
+  if (f.pose === "keys" && f.noKb){                  // at a real piano: hands on its keys
+    const a1 = Math.sin(t*9+f.phase)*0.08, a2 = Math.sin(t*9+f.phase+1.7)*0.08;
+    arm(SLx,shY,0.05, -0.5, 1.75+a1, 1.45, shirt); arm(SRx,shY,0.05, 0.5, 1.75+a2, 1.45, shirt);
     return;
   }
   if (f.pose === "sit"){                               // audience
@@ -693,13 +740,15 @@ function rebuildCampus(){
   campusGroup = new T.Group();
   campusGroup.add(buildCampus());
   // per-room light: warm when students are practising, dim when empty
-  roomGlow = [];
+  const pg = new T.PlaneGeometry(1,1); pg.rotateX(-Math.PI/2);
+  roomGlow = new T.InstancedMesh(pg, new T.MeshBasicMaterial({ color:"#ffffff", transparent:true, opacity:0.32, depthWrite:false }), Math.max(1, S.rooms));
   for (let i=0;i<S.rooms;i++){
     const s = ROOM_SLOTS[i];
-    const m = new T.Mesh(new T.PlaneGeometry(s.w-1.2, s.h-1.2), new T.MeshBasicMaterial({ color:"#FFC870", transparent:true, opacity:0, depthWrite:false }));
-    m.rotation.x = -Math.PI/2; m.position.set(s.x+s.w/2, FLOOR_Y+0.08, s.y+s.h/2);
-    campusGroup.add(m); roomGlow.push(m);
+    roomGlow.setMatrixAt(i, M(s.x+s.w/2, FLOOR_Y+0.08, s.y+s.h/2, s.w-0.8, 1, s.h-0.8));
+    roomGlow.setColorAt(i, col("#2E2A26"));
   }
+  roomGlow.instanceMatrix.needsUpdate = true; roomGlow.frustumCulled = false;
+  campusGroup.add(roomGlow);
   // the next plot: a pale outline with a sign
   nextPlot = null;
   if (S.rooms < MAX_ROOMS){
@@ -710,7 +759,7 @@ function rebuildCampus(){
     const line = new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color:"#A87B1F", dashSize:3, gapSize:2.2 }));
     line.computeLineDistances(); g.add(line);
     const post = new T.Mesh(G.box, new T.MeshLambertMaterial({ color:"#6B4A2E" })); post.scale.set(0.5, 6, 0.5); post.position.set(s.x+s.w/2, 3, s.y+s.h/2+4); post.castShadow = true; g.add(post);
-    const board = new T.Mesh(G.box, new T.MeshLambertMaterial({ color:"#A87B1F" })); board.scale.set(9, 4.5, 0.4); board.position.set(s.x+s.w/2, 6.6, s.y+s.h/2+4.3); board.castShadow = true; g.add(board);
+    const board = new T.Mesh(G.box, new T.MeshLambertMaterial({ color:"#A87B1F" })); board.scale.set(6, 3.2, 0.4); board.position.set(s.x+s.w/2, 6.4, s.y+s.h/2+4.3); board.castShadow = true; g.add(board);
     g.userData = { plane, line, board };
     campusGroup.add(g); nextPlot = g;
     // trees still standing on the plot until it's cleared
@@ -910,23 +959,24 @@ function render(){
     if (!a.look){ a.look = lookFor(a.id); const s = S.students.find(x=>x.id===a.id); a.inst = s ? s.instrument : "violin"; }
     let pose, yaw;
     if (a.path.length){ pose = "walk"; yaw = facing(a, a.path[0][0], a.path[0][1]); }
-    else if (a.goal && a.goal.startsWith("hall")){ pose = a.inst === "piano" ? "idle" : "play"; yaw = Math.PI; a.yaw = yaw; }
+    else if (a.goal && a.goal.startsWith("hall")){ pose = "sit"; yaw = Math.PI; a.yaw = yaw; }      // waiting their turn
+    else if (a.goal && a.goal.startsWith("stage")){ pose = "play"; yaw = 0; a.yaw = yaw; }           // performing to the audience
     else if (a.practising){
-      pose = "play";
+      pose = a.inst === "piano" ? "keys" : "play";
       const slot = ROOM_SLOTS[a.room];
-      yaw = slot ? sideYaw(doorSide(slot.kind)) : 0; a.yaw = yaw;
+      yaw = !slot ? 0 : slot.kind==="studio" && a.inst==="piano" ? Math.PI : sideYaw(slot.side); a.yaw = yaw;
       if (a.room < S.rooms) occ[a.room]++;
     }
     else if (a.slack){ pose = "phone"; yaw = a.yaw ?? ((hash(a.id*29)%628)/100); }
     else { pose = "idle"; yaw = a.yaw || 0; }
-    figure({ x:a.x, z:a.y, yaw, pose, inst:a.inst, ...a.look, cloud:a.sulk });
+    figure({ x:a.x, z:a.y, yaw, pose, inst:a.inst, ...a.look, cloud:a.sulk, noKb: pose==="keys", elev: onStage(a) ? 1.6 : 0 });
     if (a.quitting) quitters.push(a);
   }
   // everyone else
   for (const e of V.extras){
     if (e.wait > 0 && e.hideWhileWaiting) continue;
     if (!e.look){ e.look = lookFor(1000 + Math.floor(Math.random()*1e6)); e.look.shirt = e.color; }
-    let pose = e.path.length ? "walk" : (e.wait > 0 ? "sit" : "idle");
+    let pose = e.path.length ? "walk" : (e.wait > 0 || e.seated ? "sit" : "idle");
     const yaw = e.path.length ? facing(e, e.path[0][0], e.path[0][1]) : (pose==="sit" ? Math.PI : (e.yaw||0));
     figure({ x:e.x, z:e.y, yaw, pose, inst: e.inst || null, ...e.look, shirt: e.look.shirt, scale: e.kid ? 1 : 1.14,
              gown: e.look2 === "grad", phone: e.phone, cloud: e.cloud });
@@ -942,9 +992,9 @@ function render(){
   IM.bus.visible = bx2 !== null;
   if (bx2 !== null) IM.bus.position.set(bx2, 0, 607);
   // rooms light up with practice
-  for (let i=0;i<roomGlow.length;i++){
-    const f = occ[i]/roomCap(), m = roomGlow[i].material;
-    if (f > 0){ m.color.set("#FFC060"); m.opacity = 0.10 + 0.28*f; } else { m.color.set("#2E2A26"); m.opacity = 0.16; }
+  if (roomGlow && roomGlow.isInstancedMesh){
+    for (let i=0;i<S.rooms;i++) roomGlow.setColorAt(i, col(occ[i] ? "#FFC060" : "#3A332C"));
+    roomGlow.instanceColor.needsUpdate = true;
   }
   if (nextPlot){
     const af = S.money >= roomCost();
@@ -956,6 +1006,7 @@ function render(){
   renderer.render(scene, camera);
   drawOverlay(quitters);
 }
+function onStage(a){ return S.b.hall && a.y < HALL.y+22 && a.x > HALL.x && a.x < HALL.x+HALL.w; }
 function putCar(x, y, yaw, c){ L(x, 0.2, y, 0, yaw, 0); put("car", IDENT, LM, c); }
 const IDENT = new T.Matrix4();
 
@@ -970,7 +1021,7 @@ function drawOverlay(quitters){
     const s = ROOM_SLOTS[S.rooms];
     const [sx,sy] = toScreen(s.x+s.w/2, s.y+s.h/2+4, 9.5);
     const wpx = s.w*V.cam.z;
-    if (wpx > 34){
+    {
       const af = S.money >= roomCost();
       const label = wpx > 70 ? "+ Practice room" : "+ Room";
       c.font = "700 11px -apple-system, Helvetica, sans-serif";

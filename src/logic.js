@@ -20,7 +20,7 @@ const CONFIG = {
   FEE_BASE: 30, FEE_G: 2.2, RENOWN_BASE: 5, RENOWN_G: 1.65,
   HONOURS: [["Pass",1],["Credit",1.6],["Distinction",2.6],["High Distinction",4.2]],
   START_MONEY: 60,
-  ROOM_CAP: 4, ROOM_COST: 50, ROOM_COST_G: 1.6,
+  ROOM_CAP: 1, ROOM_COST: 15, ROOM_COST_G: 1.045,
   ENQ_MAX: 6, ENQ_RATE: 0.25, HOLD_GAP: 0.2,
   MOT_DECAY: 0.30, MOT_DECAY_GRADE: 0.022, MOT_LOW: 35, DROPOUT_SECS: 22,
   PEP_GAIN: 30, PEP_CD: 15, DEPUTY_GAP: 1.2,
@@ -49,7 +49,7 @@ const RESEARCH = [
   { id:"phone",      name:"Enquiry Hotline",      desc:"Enquiries refill +20%",         base:180, g:1.7,  max:15 },
   { id:"aural",      name:"Aural Training",       desc:"Renown +10%",                   base:200, g:1.8,  max:20 },
   { id:"sight",      name:"Sight-reading Drills", desc:"Exam fees +5%",                 base:250, g:1.8,  max:20 },
-  { id:"rooms",      name:"Bigger Rooms",         desc:"+1 place in every practice room", base:300, g:2.6, max:6 },
+  { id:"rooms",      name:"Flat-pack Rooms",      desc:"Practice rooms −8% cost",      base:300, g:2.6, max:6 },
   { id:"clinic",     name:"Exam Prep Clinics",    desc:"Exam scores +2%",               base:600, g:2.2,  max:5 },
 ];
 const AUTOMATIONS = [
@@ -96,19 +96,45 @@ function instrumentIcon(name, size=17){
 /* ══════════════════════════════════════════════════════════
    CAMPUS GEOMETRY (world units; y grows downward)
 ══════════════════════════════════════════════════════════ */
+// Practice rooms are single-person cells, nine units wide, lined up either side of
+// a corridor. Four wings run north–south beside the courtyard; a long one runs
+// east–west across the top. Slot 0 is the founder's studio in the house.
+const CELL_W = 9, CELL_D = 13, COR_W = 8;
+const WINGS = [
+  { id:"W1", x:100, y:214, len:244, v:true, lane:84 },    // inner west
+  { id:"E1", x:266, y:214, len:244, v:true, lane:316 },   // inner east
+  { id:"W2", x:40,  y:214, len:244, v:true, lane:84 },    // outer west
+  { id:"E2", x:326, y:214, len:244, v:true, lane:316 },   // outer east
+  { id:"N",  x:40,  y:160, len:320, v:false },             // across the top
+];
+const WING_ENTRY_Y = 465;                                   // cross path south of the wings
+function wingCor(w){ return w.v ? w.x + CELL_D + COR_W/2 : w.y + CELL_D + COR_W/2; }
 const ROOM_SLOTS = (()=>{
-  const s = [{ x:190, y:470, w:60, h:76, kind:"studio", door:[190,508] }];
-  const rows = [424,382,340,298,256];
-  for (const y of rows){
-    s.push({ x:90,  y, w:58, h:42, kind:"innerW", door:[148,y+21] });
-    s.push({ x:252, y, w:58, h:42, kind:"innerE", door:[252,y+21] });
+  const s = [{ x:190, y:470, w:60, h:76, kind:"studio", side:"L", door:[190,508] }];
+  const per = Math.floor(244/CELL_W);
+  const cell = (w, k, far)=>{
+    // k counts from the wing's entrance; far = the side away from the courtyard / the north side
+    if (w.v){
+      const y = w.y + w.len - (k+1)*CELL_W, west = (w.x < 200) === far;
+      const x = west ? w.x : w.x + CELL_D + COR_W;
+      const side = west ? "R" : "L";
+      return { x, y, w:CELL_D, h:CELL_W, kind:"cell", wing:w.id, side, door:[west ? x+CELL_D : x, y+CELL_W/2] };
+    }
+    const x = w.x + k*CELL_W, north = far;
+    const y = north ? w.y : w.y + CELL_D + COR_W;
+    return { x, y, w:CELL_W, h:CELL_D, kind:"cell", wing:w.id, side: north ? "B" : "T", door:[x+CELL_W/2, north ? y+CELL_D : y] };
+  };
+  const W = id => WINGS.find(w=>w.id===id);
+  // the two inner wings fill together, then the outer pair, from the entrance end
+  for (const pair of [["W1","E1"],["W2","E2"]])
+    for (let k=0;k<per;k++) for (const id of pair) for (const far of [false,true]) s.push(cell(W(id), k, far));
+  // the north wing fills outward from its two doors (on the lanes)
+  const nw = W("N"), nper = Math.floor(nw.len/CELL_W), doorK = [84,316].map(x=>Math.floor((x-nw.x)/CELL_W));
+  const order = [...Array(nper).keys()].sort((a,b)=>Math.min(...doorK.map(d=>Math.abs(a-d))) - Math.min(...doorK.map(d=>Math.abs(b-d))) || a-b);
+  for (const k of order) for (const far of [true,false]){
+    if (!far && doorK.includes(k)) continue;                  // the doorway itself
+    s.push(cell(nw, k, far));
   }
-  for (const x of [90,145,200,255]) s.push({ x, y:212, w:55, h:40, kind:"north", door:[x+27.5,212] });
-  for (const y of rows){
-    s.push({ x:20,  y, w:58, h:42, kind:"outerW", door:[78,y+21] });
-    s.push({ x:322, y, w:58, h:42, kind:"outerE", door:[322,y+21] });
-  }
-  for (let i=0;i<6;i++) s.push({ x:20+i*60, y:160, w:60, h:42, kind:"outerN", door:[50+i*60,202] });
   return s;
 })();
 const MAX_ROOMS = ROOM_SLOTS.length;
@@ -124,27 +150,25 @@ const BUS_PARK_X = 240, BUS_DOOR = [226,595];
 const F=[200,562], R1=[170,546], R2=[170,508], R3=[170,470], R4=[170,459];
 const LW=84, LE=316, LN=207;
 
-function doorSide(kind){ return { studio:"L", innerW:"R", innerE:"L", north:"T", outerW:"R", outerE:"L", outerN:"B" }[kind]; }
+function doorSide(slot){ return slot.side; }
 function basePath(slot){
   const [dx,dy] = slot.door;
-  switch (slot.kind){
-    case "studio": return [F,R1,R2,[dx-4,dy],[dx+5,dy]];
-    case "innerW": return [F,R1,R2,R3,R4,[dx+6,dy],[dx-5,dy]];
-    case "innerE": return [F,R1,R2,R3,R4,[dx-6,dy],[dx+5,dy]];
-    case "north":  { const lx = dx<200?LW:LE; return [F,[lx,562],[lx,LN],[dx,LN],[dx,dy+5]]; }
-    case "outerW": return [F,[LW,562],[LW,dy],[dx-5,dy]];
-    case "outerE": return [F,[LE,562],[LE,dy],[dx+5,dy]];
-    case "outerN": { const lx = dx<200?LW:LE; return [F,[lx,562],[lx,LN],[dx,LN],[dx,dy-5]]; }
-  }
+  if (slot.kind === "studio") return [F,R1,R2,[dx-4,dy],[dx+5,dy]];
+  const w = WINGS.find(x=>x.id===slot.wing), c = wingCor(w);
+  if (w.v) return [F,[w.lane,562],[w.lane,WING_ENTRY_Y],[c,WING_ENTRY_Y],[c,dy],[dx,dy]];
+  const lx = dx < 200 ? LW : LE;
+  return [F,[lx,562],[lx,LN],[lx,c],[dx,c],[dx,dy]];
 }
-function seatPos(slot, j, cap){
-  const pad = 8, iw = slot.w-pad*2, ih = slot.h-pad*2;
-  const cols = Math.max(1, Math.ceil(Math.sqrt(cap*iw/ih))), rows = Math.ceil(cap/cols);
-  const c = j%cols, r = Math.floor(j/cols)%rows;
-  // nudge seats away from the piano wall
-  let ox=0, oy=0; const side = doorSide(slot.kind);
-  if (side==="R") ox = 2; else if (side==="L") ox = -2; else if (side==="T") oy = -2; else oy = 2;
-  return [slot.x+pad+iw*(c+.5)/cols+ox, slot.y+pad+ih*(r+.5)/rows+oy];
+// where the student stands: pianists sit at the piano's bench, everyone else at the music stand
+function seatPos(slot, j){
+  const side = doorSide(slot);
+  if (slot.kind === "studio") return j ? [slot.x+slot.w-10, slot.y+slot.h/2+6] : [slot.x+slot.w-22, slot.y+slot.h/2];
+  const d = j ? 5.2 : 9.6;                                    // distance from the piano wall
+  const cx = slot.x+slot.w/2, cy = slot.y+slot.h/2;
+  if (side==="R") return [slot.x+d, cy];
+  if (side==="L") return [slot.x+slot.w-d, cy];
+  if (side==="B") return [cx, slot.y+d];
+  return [cx, slot.y+slot.h-d];
 }
 function courtSpot(seed){
   const h1 = hash(seed*7+3), h2 = hash(seed*13+11);
@@ -152,16 +176,23 @@ function courtSpot(seed){
   if (S && S.b.cafe && Math.hypot(x-KIOSK[0], y-KIOSK[1]) < 20) y += 26;
   return [x,y];
 }
+const HALL_COLS = 7, HALL_ROWS = 9, HALL_AISLE = 72, HALL_DOOR_Y = 513;
+const STAGE = [49, 483];
 function hallSeat(i){
-  const cols = 8, c = i%cols, r = Math.floor(i/cols);
-  return [HALL.x+7+c*6.9, HALL.y+28+r*6.4];
+  const c = i%HALL_COLS, r = Math.floor(i/HALL_COLS)%HALL_ROWS;
+  return [HALL.x+6+c*6.6, HALL.y+30+r*6.2];
+}
+function hallPath(i){
+  const [x,y] = hallSeat(i), front = y-3.1;
+  return [F,[LW,562],[LW,HALL_DOOR_Y],[HALL.x+HALL.w,HALL_DOOR_Y],[HALL_AISLE,HALL_DOOR_Y],[HALL_AISLE,front],[x,front],[x,y]];
 }
 function pathFromKey(key){
   const p = key.split(":");
   switch (p[0]){
-    case "room":  { const slot = ROOM_SLOTS[+p[1]]; return basePath(slot).concat([seatPos(slot,+p[2],roomCap())]); }
+    case "room":  { const slot = ROOM_SLOTS[+p[1]]; return basePath(slot).concat([seatPos(slot,+p[2])]); }
     case "court": return [F,R1,R2,R3,R4,courtSpot(+p[1]*31 + (+p[2]))];
-    case "hall":  return [F,[LW,562],[LW,513],[78,513],hallSeat(+p[1])];
+    case "hall":  return hallPath(+p[1]);
+    case "stage": { const h = hallPath(+p[1]); h.pop(); const fy = h[h.length-1][1]; return h.concat([[STAGE[0], fy],[STAGE[0], fy-6],[STAGE[0], STAGE[1]]]); }
     case "bus":   return [F,[200,586],BUS_DOOR];
     case "gate":  return [F,[200,586],[200,593]];
   }
@@ -187,7 +218,7 @@ function routeBetween(fromKey, toKey){
 let S = null;
 function newGame(legacy=0, grads=[], stats=null){
   return {
-    v: 2, t: Date.now(), money: CONFIG.START_MONEY, renown: 0, alumni: 0, legacy,
+    v: 3, t: Date.now(), money: CONFIG.START_MONEY, renown: 0, alumni: 0, legacy,
     students: [], teachers: 0, rooms: 1, nextId: 1,
     b: { piano:0, library:0, metro:0, cafe:0, hall:0, dropoff:0 },
     r: Object.fromEntries(RESEARCH.map(x=>[x.id,0])),
@@ -214,7 +245,7 @@ function feeMult(){ return Math.pow(1.15,S.b.library)*(1+0.05*S.r.sight)*heritag
 function renownMult(){ return Math.pow(1.15,S.b.library)*(1+0.10*S.r.aural)*heritage()*fxMult("fees"); }
 function tuitionMult(){ return 1+0.05*S.r.newsletter; }
 function decayMult(){ return Math.pow(0.92,S.b.metro)*(S.b.cafe?0.85:1)*Math.pow(0.96,S.r.stickers)*fxMult("decay"); }
-function roomCap(){ return CONFIG.ROOM_CAP + S.r.rooms; }
+function roomCap(){ return CONFIG.ROOM_CAP; }
 function capacity(){ return S.rooms*roomCap(); }
 function enqMax(){ return CONFIG.ENQ_MAX + (S.b.dropoff?4:0); }
 function enqRate(){ return CONFIG.ENQ_RATE*(1+0.2*S.r.phone)*(S.b.dropoff?1.5:1); }
@@ -230,7 +261,7 @@ function baseRate(s){
 // with probability (1 − motMult), so the expected rate matches v2 exactly.
 function rateFor(s){ return (s.onBus || s.slack) ? 0 : baseRate(s); }
 function readiness(s){ return s.prog/reqFor(s.grade); }
-function roomCost(){ return CONFIG.ROOM_COST*Math.pow(CONFIG.ROOM_COST_G, S.rooms-1); }
+function roomCost(){ return CONFIG.ROOM_COST*Math.pow(CONFIG.ROOM_COST_G, S.rooms-1)*Math.pow(0.92, S.r.rooms); }
 function teacherCost(){ return CONFIG.TEACHER_COST*Math.pow(CONFIG.TEACHER_COST_G, S.teachers); }
 function salaryTotal(){ let t=0; for (let i=0;i<S.teachers;i++) t += CONFIG.TEACHER_SALARY*Math.pow(CONFIG.TEACHER_SALARY_G,i); return t; }
 function tuitionTotal(){ let t=0; for (const s of S.students) t += CONFIG.TUITION_BASE*Math.pow(CONFIG.TUITION_G,s.grade); return t*tuitionMult(); }
@@ -240,7 +271,7 @@ function rCost(x){ return x.base*Math.pow(x.g, S.r[x.id]); }
 function seasonPos(){ return S.seasonT % CONFIG.SEASON_PERIOD; }
 function windowOpen(){ return seasonPos() >= CONFIG.SEASON_PERIOD - CONFIG.SEASON_WINDOW; }
 function recitalCost(){ return 30 + 12*S.students.length; }
-const TIER_ROOMS = [1, 3, 9, 17, 25];          // rooms needed for each title
+const TIER_ROOMS = [1, 10, 40, 110, 200];      // practice rooms needed for each title
 function tierIndex(rooms=S.rooms){ let t=0; for (let i=0;i<TIER_ROOMS.length;i++) if (rooms >= TIER_ROOMS[i]) t=i; return t; }
 function tierName(){ return TIERS[tierIndex()]; }
 function campusLabel(){ return S.stats.campuses ? `${tierName()} · Campus ${S.stats.campuses+1}` : tierName(); }
@@ -255,13 +286,9 @@ function makeStudent(grade=0){
     pepCd:0, zeroT:0, entered:false, onBus:false, slack:false, slackT:rand(4,9), room:0, seat:0 };
 }
 function assignSeat(s){
-  const cap = roomCap();
-  const occ = Array.from({length:S.rooms}, ()=>new Set());
-  for (const o of S.students) if (o!==s && o.room < S.rooms) occ[o.room].add(o.seat);
-  let best = 0;
-  for (let i=0;i<S.rooms;i++) if (occ[i].size < occ[best].size) best = i;
-  let seat = 0; while (occ[best].has(seat)) seat++;
-  s.room = best; s.seat = seat;
+  const used = new Set(S.students.filter(o=>o!==s).map(o=>o.room));
+  let room = 0; while (used.has(room) && room < S.rooms-1) room++;
+  s.room = room; s.seat = 0;
 }
 function intakeGrade(){
   const best = Math.max(0, ...S.students.map(s=>s.grade), S.grads.length?4:0);
@@ -582,12 +609,18 @@ function fromV2(o){
 }
 function loadObject(o){
   if (o && o.v === 1) return fromV2(o);
-  if (!o || o.v !== 2) throw new Error("bad save");
+  if (!o || (o.v !== 2 && o.v !== 3)) throw new Error("bad save");
   const base = newGame();
   const g = Object.assign(base, o);
   g.b = Object.assign(newGame().b, o.b); g.r = Object.assign(newGame().r, o.r);
   g.auto = Object.assign(newGame().auto, o.auto); g.stats = Object.assign(newGame().stats, o.stats);
   g.fx = []; g.surprise = null;
+  if (o.v === 2){
+    // shared rooms became single practice rooms: one room for every place the old campus had
+    g.rooms = clamp(Math.max(g.students.length, o.rooms*(4+(o.r&&o.r.rooms||0))), 1, MAX_ROOMS);
+    g.students = g.students.slice(0, MAX_ROOMS);
+    g.v = 3; S = g; g.students.forEach((s,i)=>{ s.room = i; s.seat = 0; });
+  }
   return g;
 }
 function applyOffline(seconds){
