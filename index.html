@@ -1061,9 +1061,11 @@ function goalKey(s){
   return "room:"+s.room+":"+(s.instrument === "piano" ? 1 : 0);
 }
 V.recital = null;
-// the hall's grand piano sits on the stage, its keyboard turned toward the soloist;
-// the accompanist's bench is just in front of the keys
-const ACC = { x:31, y:485.5, yaw: Math.PI/2 - 0.3 };
+// the hall's grand piano sits stage left with its bow (the curved tail) pointing at
+// the soloist, lid open to the audience, so the accompanist at the keys looks along
+// the piano straight at the person they're playing for
+const ACC = { x:32, y:485.5 };
+ACC.yaw = Math.atan2(-(STAGE[0]-ACC.x), -(STAGE[1]-ACC.y));     // the grand's −z (keys→tail) toward the soloist
 ACC.bench = [ACC.x + Math.sin(ACC.yaw)*3.0, ACC.y + Math.cos(ACC.yaw)*3.0];
 // The recital, as staged on screen: performers take the front row, then one at a
 // time climb onto the stage, play and sit down again. When the last has played,
@@ -1357,7 +1359,7 @@ function onGameEvent(type, d){
           then: ()=>out.concat(leaverPath()), ttl: 400, phone: Math.random() < 0.45 });
       }
       // the accompanist arrives first, in concert black, and climbs the stage steps to the grand
-      const accIn = [F,[LW,562],[LW,HALL_DOOR_Y],[HALL.x+HALL.w,HALL_DOOR_Y],[HALL_AISLE,HALL_DOOR_Y],[HALL_AISLE,494.5],[STAGE[0],494.5],[STAGE[0],489],ACC.bench];
+      const accIn = [F,[LW,562],[LW,HALL_DOOR_Y],[HALL.x+HALL.w,HALL_DOOR_Y],[HALL_AISLE,HALL_DOOR_Y],[HALL_AISLE,494.5],[STAGE[0],494.5],[STAGE[0],490.5],[ACC.bench[0],490.5],ACC.bench];
       spawnExtra({ x: 200 - rand(40,90), y: 595, path: [[200,592],[200,586]].concat(accIn), speed: 30, untilRecital:true, accomp:true,
         color:"#1E1E24", then: ()=>accIn.slice(0,-1).reverse().concat(leaverPath()), ttl: 400 });
       floatText(HALL.x+HALL.w/2, HALL.y-4, "Recital!", "#6E4E0E", { size:14, life:2.4, serif:true });
