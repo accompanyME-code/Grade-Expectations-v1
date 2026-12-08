@@ -32,6 +32,10 @@ function goalKey(s){
   return "room:"+s.room+":"+(s.instrument === "piano" ? 1 : 0);
 }
 V.recital = null;
+// the hall's grand piano sits on the stage, its keyboard turned toward the soloist;
+// the accompanist's bench is just in front of the keys
+const ACC = { x:31, y:485.5, yaw: Math.PI/2 - 0.3 };
+ACC.bench = [ACC.x + Math.sin(ACC.yaw)*3.0, ACC.y + Math.cos(ACC.yaw)*3.0];
 // The recital, as staged on screen: performers take the front row, then one at a
 // time climb onto the stage, play and sit down again. When the last has played,
 // the audience files out and the performers go back to practice.
@@ -42,12 +46,19 @@ function updateRecital(dt){
   if (R.on !== null){
     const a = here(R.on);
     if (!a){ R.on = null; R.gap = 0.4; return; }
+    R.playing = false;
     if (!a.path.length && a.goal.startsWith("stage")){
       R.playT += dt;
+      // every soloist is accompanied; pianists play solo while the accompanist sits back
+      const acc = V.extras.find(e=>e.accomp && e.seated);
+      R.playing = !!acc && a.inst !== "piano";
       R.noteAcc = (R.noteAcc||0) + dt;
-      if (R.noteAcc > 0.3){ R.noteAcc = 0; noteBurst(a.x + rand(-2,2), a.y - 2, a.color); }
+      if (R.noteAcc > 0.3){
+        R.noteAcc = 0; noteBurst(a.x + rand(-2,2), a.y - 2, a.color);
+        if (R.playing) noteBurst(acc.x + rand(-1.5,1.5), acc.y - 2, "#201A12");
+      }
       if (R.playT > 3.2){
-        R.on = null; R.gap = 0.9;
+        R.on = null; R.gap = 0.9; R.playing = false;
         for (let i=0;i<4;i++) floatText(rand(HALL.x+12, HALL.x+58), rand(HALL.y+40, HALL.y+80), "👏", "#6E4E0E", { size:12, life:1.2, t:-i*0.12 });
         if (!V.reduced) sndArp([523,659]);
       }
@@ -66,7 +77,8 @@ function updateRecital(dt){
   // the show starts once most of the audience is in their seats
   if (!R.started){
     const aud = V.extras.filter(e=>e.untilRecital), sat = aud.filter(e=>e.seated).length;
-    if (sat < aud.length*0.8 && R.t < 35) return;
+    const acc = V.extras.find(e=>e.accomp);
+    if ((sat < aud.length*0.8 || (acc && !acc.seated)) && R.t < 35) return;
     R.started = true;
   }
   const ready = left.find(id => { const a = here(id); return !a.path.length && a.goal.startsWith("hall"); });
@@ -315,6 +327,10 @@ function onGameEvent(type, d){
           path: [[200,592],[200,586]].concat(inPath), speed: 26, untilRecital:true,
           then: ()=>out.concat(leaverPath()), ttl: 400, phone: Math.random() < 0.45 });
       }
+      // the accompanist arrives first, in concert black, and climbs the stage steps to the grand
+      const accIn = [F,[LW,562],[LW,HALL_DOOR_Y],[HALL.x+HALL.w,HALL_DOOR_Y],[HALL_AISLE,HALL_DOOR_Y],[HALL_AISLE,494.5],[STAGE[0],494.5],[STAGE[0],489],ACC.bench];
+      spawnExtra({ x: 200 - rand(40,90), y: 595, path: [[200,592],[200,586]].concat(accIn), speed: 30, untilRecital:true, accomp:true,
+        color:"#1E1E24", then: ()=>accIn.slice(0,-1).reverse().concat(leaverPath()), ttl: 400 });
       floatText(HALL.x+HALL.w/2, HALL.y-4, "Recital!", "#6E4E0E", { size:14, life:2.4, serif:true });
       sndArp([330,392,494]); break;
     }

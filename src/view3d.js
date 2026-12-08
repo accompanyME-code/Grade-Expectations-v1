@@ -161,10 +161,10 @@ function grandShapes(){
   GRAND_LID = new T.ExtrudeGeometry(s, { depth:0.14, bevelEnabled:false, curveSegments:8 });
   GRAND_LID.rotateX(-Math.PI/2);
 }
-function grand(b, x, z, yaw, scale=1){
+function grand(b, x, z, yaw, scale=1, y0=FLOOR_Y){
   grandShapes();
   // local: keys at z=0 facing +z, tail toward −z
-  const root = M(x, FLOOR_Y, z, scale, scale, scale, yaw);
+  const root = M(x, y0, z, scale, scale, scale, yaw);
   const add = (g, m, hex)=>b.add(g, new T.Matrix4().multiplyMatrices(root, m), hex);
   for (const [lx,lz] of [[-2.5,-0.5],[2.5,-0.5],[0,-8]]) add(G.box, M(lx, 1.15, lz, 0.45, 2.3, 0.45), PAL.pianoBlack);
   add(GRAND_GEOM, M(0, 2.3, 0), PAL.pianoBlack);
@@ -271,7 +271,7 @@ function buildHall(b){
     bx(b, x, FLOOR_Y+1.6, HALL.y+2.6, 5.2, 9, 1.2 + (i%2)*0.6, i%2 ? "#8E2520" : "#A8322B");
   }
   bx(b, HALL.x+HALL.w/2, FLOOR_Y+10.6, HALL.y+2.6, HALL.w-2, 1.2, 2.2, PAL.brass);      // pelmet
-  grand(b, HALL.x+13, HALL.y+15.5, Math.PI*0.85, 0.9);
+  grand(b, ACC.x, ACC.y, ACC.yaw, 0.9, FLOOR_Y+1.6);              // on the stage, keyboard toward the soloist
   bx(b, STAGE[0], FLOOR_Y, HALL.y+22.6, 6, 0.8, 1.4, "#4A3628");                       // steps up to the stage
   for (let i=0;i<HALL_COLS*HALL_ROWS;i++){                                            // chairs facing the stage
     const [x,z] = hallSeat(i);
@@ -977,9 +977,13 @@ function render(){
     if (e.wait > 0 && e.hideWhileWaiting) continue;
     if (!e.look){ e.look = lookFor(1000 + Math.floor(Math.random()*1e6)); e.look.shirt = e.color; }
     let pose = e.path.length ? "walk" : (e.wait > 0 || e.seated ? "sit" : "idle");
-    const yaw = e.path.length ? facing(e, e.path[0][0], e.path[0][1]) : (pose==="sit" ? Math.PI : (e.yaw||0));
+    let yaw = e.path.length ? facing(e, e.path[0][0], e.path[0][1]) : (pose==="sit" ? Math.PI : (e.yaw||0));
+    if (e.accomp && !e.path.length){
+      // the accompanist at the grand: playing whenever a soloist is on stage, otherwise hands in lap
+      yaw = ACC.yaw + Math.PI; pose = V.recital && V.recital.playing ? "keys" : "sit";
+    }
     figure({ x:e.x, z:e.y, yaw, pose, inst: e.inst || null, ...e.look, shirt: e.look.shirt, scale: e.kid ? 1 : 1.14,
-             gown: e.look2 === "grad", phone: e.phone, cloud: e.cloud });
+             gown: e.look2 === "grad", phone: e.phone, cloud: e.cloud, noKb: pose==="keys", elev: onStage(e) ? 1.6 : 0 });
   }
   // traffic
   for (const car of V.cars) putCar(car.x, car.y, car.dir>0 ? 0 : Math.PI, car.col);

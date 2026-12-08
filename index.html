@@ -1061,6 +1061,10 @@ function goalKey(s){
   return "room:"+s.room+":"+(s.instrument === "piano" ? 1 : 0);
 }
 V.recital = null;
+// the hall's grand piano sits on the stage, its keyboard turned toward the soloist;
+// the accompanist's bench is just in front of the keys
+const ACC = { x:31, y:485.5, yaw: Math.PI/2 - 0.3 };
+ACC.bench = [ACC.x + Math.sin(ACC.yaw)*3.0, ACC.y + Math.cos(ACC.yaw)*3.0];
 // The recital, as staged on screen: performers take the front row, then one at a
 // time climb onto the stage, play and sit down again. When the last has played,
 // the audience files out and the performers go back to practice.
@@ -1071,12 +1075,19 @@ function updateRecital(dt){
   if (R.on !== null){
     const a = here(R.on);
     if (!a){ R.on = null; R.gap = 0.4; return; }
+    R.playing = false;
     if (!a.path.length && a.goal.startsWith("stage")){
       R.playT += dt;
+      // every soloist is accompanied; pianists play solo while the accompanist sits back
+      const acc = V.extras.find(e=>e.accomp && e.seated);
+      R.playing = !!acc && a.inst !== "piano";
       R.noteAcc = (R.noteAcc||0) + dt;
-      if (R.noteAcc > 0.3){ R.noteAcc = 0; noteBurst(a.x + rand(-2,2), a.y - 2, a.color); }
+      if (R.noteAcc > 0.3){
+        R.noteAcc = 0; noteBurst(a.x + rand(-2,2), a.y - 2, a.color);
+        if (R.playing) noteBurst(acc.x + rand(-1.5,1.5), acc.y - 2, "#201A12");
+      }
       if (R.playT > 3.2){
-        R.on = null; R.gap = 0.9;
+        R.on = null; R.gap = 0.9; R.playing = false;
         for (let i=0;i<4;i++) floatText(rand(HALL.x+12, HALL.x+58), rand(HALL.y+40, HALL.y+80), "👏", "#6E4E0E", { size:12, life:1.2, t:-i*0.12 });
         if (!V.reduced) sndArp([523,659]);
       }
@@ -1095,7 +1106,8 @@ function updateRecital(dt){
   // the show starts once most of the audience is in their seats
   if (!R.started){
     const aud = V.extras.filter(e=>e.untilRecital), sat = aud.filter(e=>e.seated).length;
-    if (sat < aud.length*0.8 && R.t < 35) return;
+    const acc = V.extras.find(e=>e.accomp);
+    if ((sat < aud.length*0.8 || (acc && !acc.seated)) && R.t < 35) return;
     R.started = true;
   }
   const ready = left.find(id => { const a = here(id); return !a.path.length && a.goal.startsWith("hall"); });
@@ -1344,6 +1356,10 @@ function onGameEvent(type, d){
           path: [[200,592],[200,586]].concat(inPath), speed: 26, untilRecital:true,
           then: ()=>out.concat(leaverPath()), ttl: 400, phone: Math.random() < 0.45 });
       }
+      // the accompanist arrives first, in concert black, and climbs the stage steps to the grand
+      const accIn = [F,[LW,562],[LW,HALL_DOOR_Y],[HALL.x+HALL.w,HALL_DOOR_Y],[HALL_AISLE,HALL_DOOR_Y],[HALL_AISLE,494.5],[STAGE[0],494.5],[STAGE[0],489],ACC.bench];
+      spawnExtra({ x: 200 - rand(40,90), y: 595, path: [[200,592],[200,586]].concat(accIn), speed: 30, untilRecital:true, accomp:true,
+        color:"#1E1E24", then: ()=>accIn.slice(0,-1).reverse().concat(leaverPath()), ttl: 400 });
       floatText(HALL.x+HALL.w/2, HALL.y-4, "Recital!", "#6E4E0E", { size:14, life:2.4, serif:true });
       sndArp([330,392,494]); break;
     }
@@ -1531,10 +1547,10 @@ function grandShapes(){
   GRAND_LID = new T.ExtrudeGeometry(s, { depth:0.14, bevelEnabled:false, curveSegments:8 });
   GRAND_LID.rotateX(-Math.PI/2);
 }
-function grand(b, x, z, yaw, scale=1){
+function grand(b, x, z, yaw, scale=1, y0=FLOOR_Y){
   grandShapes();
   // local: keys at z=0 facing +z, tail toward −z
-  const root = M(x, FLOOR_Y, z, scale, scale, scale, yaw);
+  const root = M(x, y0, z, scale, scale, scale, yaw);
   const add = (g, m, hex)=>b.add(g, new T.Matrix4().multiplyMatrices(root, m), hex);
   for (const [lx,lz] of [[-2.5,-0.5],[2.5,-0.5],[0,-8]]) add(G.box, M(lx, 1.15, lz, 0.45, 2.3, 0.45), PAL.pianoBlack);
   add(GRAND_GEOM, M(0, 2.3, 0), PAL.pianoBlack);
@@ -1641,7 +1657,7 @@ function buildHall(b){
     bx(b, x, FLOOR_Y+1.6, HALL.y+2.6, 5.2, 9, 1.2 + (i%2)*0.6, i%2 ? "#8E2520" : "#A8322B");
   }
   bx(b, HALL.x+HALL.w/2, FLOOR_Y+10.6, HALL.y+2.6, HALL.w-2, 1.2, 2.2, PAL.brass);      // pelmet
-  grand(b, HALL.x+13, HALL.y+15.5, Math.PI*0.85, 0.9);
+  grand(b, ACC.x, ACC.y, ACC.yaw, 0.9, FLOOR_Y+1.6);              // on the stage, keyboard toward the soloist
   bx(b, STAGE[0], FLOOR_Y, HALL.y+22.6, 6, 0.8, 1.4, "#4A3628");                       // steps up to the stage
   for (let i=0;i<HALL_COLS*HALL_ROWS;i++){                                            // chairs facing the stage
     const [x,z] = hallSeat(i);
@@ -2347,9 +2363,13 @@ function render(){
     if (e.wait > 0 && e.hideWhileWaiting) continue;
     if (!e.look){ e.look = lookFor(1000 + Math.floor(Math.random()*1e6)); e.look.shirt = e.color; }
     let pose = e.path.length ? "walk" : (e.wait > 0 || e.seated ? "sit" : "idle");
-    const yaw = e.path.length ? facing(e, e.path[0][0], e.path[0][1]) : (pose==="sit" ? Math.PI : (e.yaw||0));
+    let yaw = e.path.length ? facing(e, e.path[0][0], e.path[0][1]) : (pose==="sit" ? Math.PI : (e.yaw||0));
+    if (e.accomp && !e.path.length){
+      // the accompanist at the grand: playing whenever a soloist is on stage, otherwise hands in lap
+      yaw = ACC.yaw + Math.PI; pose = V.recital && V.recital.playing ? "keys" : "sit";
+    }
     figure({ x:e.x, z:e.y, yaw, pose, inst: e.inst || null, ...e.look, shirt: e.look.shirt, scale: e.kid ? 1 : 1.14,
-             gown: e.look2 === "grad", phone: e.phone, cloud: e.cloud });
+             gown: e.look2 === "grad", phone: e.phone, cloud: e.cloud, noKb: pose==="keys", elev: onStage(e) ? 1.6 : 0 });
   }
   // traffic
   for (const car of V.cars) putCar(car.x, car.y, car.dir>0 ? 0 : Math.PI, car.col);
