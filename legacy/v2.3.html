@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Grade Expectations — a music academy idle game</title>
+<style>
+/* ─────────────────────────────────────────────────────────────
+   GRADE EXPECTATIONS v1.0 — one-shot build
+   Palette: Manuscript #F3EDDF · Ink #201A12 · Examiner Red #9E2B25
+            Brass #A87B1F · Card #FCF9F1 · Rule #E2D7BE
+   Signature: manuscript-staff exam banner + red-pen examiner log
+──────────────────────────────────────────────────────────────*/
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+:root {
+  --page:#F3EDDF; --ink:#201A12; --dim:#7A6F5C; --card:#FCF9F1; --rule:#E2D7BE;
+  --red:#9E2B25; --redSoft:#F4E4E1; --brass:#A87B1F; --brassSoft:#F5EBD3;
+  --green:#3E7A4E; --greenSoft:#E4EEE2; --shadow:0 1px 3px rgba(32,26,18,.10);
+}
+html { font-size: 15px; }
+.app { max-width: 480px; margin: 0 auto; }
+body { background: var(--page) url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxODAnIGhlaWdodD0nMTgwJz4KPGZpbHRlciBpZD0nbic+CjxmZVR1cmJ1bGVuY2UgdHlwZT0nZnJhY3RhbE5vaXNlJyBiYXNlRnJlcXVlbmN5PScwLjg1JyBudW1PY3RhdmVzPScyJyBzdGl0Y2hUaWxlcz0nc3RpdGNoJyByZXN1bHQ9J25vaXNlJy8+CjxmZUNvbG9yTWF0cml4IGluPSdub2lzZScgdHlwZT0nbWF0cml4JyB2YWx1ZXM9JzAgMCAwIDAgMC4xMjUgIDAgMCAwIDAgMC4xMDIgIDAgMCAwIDAgMC4wNzEgIDAgMCAwIDAuMDUgMCcvPgo8L2ZpbHRlcj4KPHJlY3Qgd2lkdGg9JzEwMCUnIGhlaWdodD0nMTAwJScgZmlsdGVyPSd1cmwoI24pJy8+Cjwvc3ZnPg==") repeat; background-size: 180px 180px; color: var(--ink); font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; padding-bottom: 60px; }
+.serif { font-family: Charter, Cambria, Georgia, serif; }
+.mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+button { font-family: inherit; cursor: pointer; border: none; border-radius: 8px; }
+button:disabled { opacity: .38; cursor: default; }
+button:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+
+/* ── header ─────────────────────────────────────────────── */
+.hdr { position: sticky; top: 0; z-index: 40; background: var(--ink); color: #F3EDDF; padding: 10px 14px 8px; }
+.hdr-top { display: flex; align-items: baseline; justify-content: space-between; }
+.hdr h1 { font-family: Charter, Cambria, Georgia, serif; font-size: 19px; font-weight: 700; letter-spacing: .01em; }
+.hdr h1 em { font-style: normal; color: #D9B45C; }
+.hdr-sub { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: #A89B82; margin-top: 1px; }
+.mute-btn { background: transparent; color: #A89B82; font-size: 16px; padding: 4px 8px; }
+.res-strip { display: flex; gap: 6px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
+.res-strip::-webkit-scrollbar { display: none; }
+.res { flex: 1 0 auto; min-width: 74px; background: #2E2619; border: 1px solid #443A26; border-radius: 8px; padding: 5px 9px; }
+.res-l { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: #A89B82; }
+.res-v { font-size: 15px; font-weight: 700; color: #F3EDDF; margin-top: 1px; }
+.res-v.brass { color: #D9B45C; }
+
+/* ── exam season banner (signature element) ─────────────── */
+.season { margin: 10px 12px 0; border-radius: 10px; border: 1px solid var(--rule); background:
+  repeating-linear-gradient(to bottom, transparent 0 7px, rgba(32,26,18,.14) 7px 8px) 0 10px / 100% 43px no-repeat,
+  var(--card);
+  padding: 10px 14px; box-shadow: var(--shadow); transition: background-color .4s, border-color .4s; }
+.season.open { background:
+  repeating-linear-gradient(to bottom, transparent 0 7px, rgba(80,58,10,.22) 7px 8px) 0 10px / 100% 43px no-repeat,
+  var(--brassSoft); border-color: var(--brass); }
+.season-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.season-t { font-family: Charter, Cambria, Georgia, serif; font-size: 14px; font-weight: 700; }
+.season.open .season-t { color: #6E4E0E; }
+.season-c { font-size: 12px; color: var(--dim); margin-top: 2px; }
+.season-btn { background: var(--brass); color: #FFF; font-weight: 700; font-size: 13px; padding: 9px 14px; white-space: nowrap; }
+
+/* ── effects chips ──────────────────────────────────────── */
+.fx-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 12px 0; }
+.fx { font-size: 11px; background: var(--card); border: 1px solid var(--rule); border-radius: 20px; padding: 3px 10px; color: var(--dim); }
+.fx.good { border-color: #BFD4BC; color: var(--green); }
+.fx.bad { border-color: #E3C2BE; color: var(--red); }
+
+/* ── tabs ───────────────────────────────────────────────── */
+.tabs { display: flex; gap: 4px; margin: 10px 12px 0; }
+.tab { flex: 1; background: transparent; border: 1px solid var(--rule); color: var(--dim); font-size: 12px; font-weight: 600; padding: 8px 2px; border-radius: 8px; }
+.tab.on { background: var(--ink); color: #F3EDDF; border-color: var(--ink); }
+.panel { display: none; padding: 12px; }
+.panel.on { display: block; }
+
+/* ── generic card ───────────────────────────────────────── */
+.card { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; box-shadow: var(--shadow); }
+.sect { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); margin: 14px 2px 8px; font-weight: 700; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* ── studio ─────────────────────────────────────────────── */
+.studio-actions { display: flex; gap: 8px; margin-bottom: 4px; }
+.big-btn { flex: 1; padding: 11px 8px; font-size: 13px; font-weight: 700; border-radius: 10px; }
+.btn-ink { background: var(--ink); color: #F3EDDF; }
+.btn-brass { background: var(--brass); color: #FFF; }
+.btn-line { background: transparent; border: 1px solid var(--rule); color: var(--ink); }
+.cap-line { font-size: 12px; color: var(--dim); margin: 8px 2px 10px; }
+
+.stu { position: relative; }
+.stamp-wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 5; }
+.stamp-svg { width: min(60%, 158px); height: auto; overflow: visible; mix-blend-mode: multiply; animation: stampLife 1.9s ease forwards; }
+.stamp-red text { fill: var(--red); }
+.stamp-brass text { fill: var(--brass); }
+.stamp-red circle { stroke: var(--red); }
+.stamp-brass circle { stroke: var(--brass); }
+.stamp-svg text { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-weight: 800; fill-opacity: .85; stroke: none; }
+.stamp-svg circle { fill: none; stroke-opacity: .8; stroke-linecap: round; }
+.stamp-ring-outer { stroke-width: 3.5; }
+.stamp-ring-inner { stroke-width: 1.3; }
+@keyframes stampLife {
+  0%   { opacity: 0; transform: scale(2.4); }
+  12%  { opacity: 1; transform: scale(.92); }
+  18%  { transform: scale(1.04); }
+  24%  { transform: scale(1); }
+  74%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stamp-svg { animation: stampLifeReduced 1.9s ease forwards; }
+  @keyframes stampLifeReduced { 0%{opacity:0} 8%{opacity:1} 80%{opacity:1} 100%{opacity:0} }
+}
+.stu.ready { border-color: var(--brass); }
+.stu.gone { opacity: 0; transform: translateX(30px); transition: all .5s; }
+.stu-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stu-name { font-family: Charter, Cambria, Georgia, serif; font-size: 15px; font-weight: 700; }
+.stu-talent { font-size: 11px; color: var(--brass); letter-spacing: 1px; }
+.ins-ico { display: inline-block; vertical-align: -3px; margin-right: 5px; }
+.grade-pill { font-size: 10px; font-weight: 800; letter-spacing: .04em; color: #FFF; border-radius: 20px; padding: 3px 9px; white-space: nowrap; }
+.bar-wrap { margin-top: 8px; }
+.bar-lbl { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--dim); margin-bottom: 3px; }
+.bar { height: 8px; background: #EBE2CC; border-radius: 6px; overflow: hidden; }
+.bar-in { height: 100%; border-radius: 6px; transition: width .3s; }
+.bar-mot .bar-in { background: #6D9E6A; }
+.staff-wrap { margin-top: 8px; }
+.staff-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.staff-clef { fill: var(--ink); opacity: .85; }
+.staff-line { stroke: var(--rule); stroke-width: 1; }
+.staff-cap { stroke: var(--rule); stroke-width: 1.4; }
+.staff-ledger { stroke: var(--dim); stroke-width: 1; }
+.staff-note { opacity: 0; animation: noteIn .22s ease forwards; }
+.staff-note .stem { stroke: var(--green); stroke-width: 1.6; }
+.staff-note ellipse { fill: var(--green); }
+@keyframes noteIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .staff-note { animation: none; opacity: 1; } }
+.bar-mot.low .bar-in { background: #C9822E; }
+.bar-mot.crit .bar-in { background: var(--red); }
+.stu-foot { display: flex; gap: 8px; margin-top: 10px; }
+.stu-btn { flex: 1; font-size: 12px; font-weight: 700; padding: 8px 4px; border-radius: 8px; }
+.pep { background: var(--greenSoft); color: var(--green); border: 1px solid #C6D8C2; }
+.enter { background: var(--brass); color: #FFF; }
+.enter.wait { background: transparent; border: 1px dashed var(--rule); color: var(--dim); }
+.warn-tag { position: absolute; top: -7px; right: 10px; background: var(--red); color: #FFF; font-size: 9px; font-weight: 800; padding: 2px 8px; border-radius: 10px; letter-spacing: .05em; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .warn-tag { animation: none; } .stu.gone { transition: none; } }
+
+/* ── academy shop rows ──────────────────────────────────── */
+.shop { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 2px; border-bottom: 1px solid var(--rule); }
+.shop:last-child { border-bottom: none; }
+.shop-name { font-weight: 700; font-size: 13.5px; }
+.shop-name small { font-weight: 400; color: var(--dim); }
+.shop-desc { font-size: 11.5px; color: var(--dim); margin-top: 2px; max-width: 190px; }
+.buy { background: var(--ink); color: #F3EDDF; font-size: 12px; font-weight: 700; padding: 9px 12px; min-width: 92px; border-radius: 8px; }
+.buy.owned { background: var(--greenSoft); color: var(--green); }
+.buy .c2 { display: block; font-size: 10px; font-weight: 400; opacity: .75; }
+
+/* ── log / records ──────────────────────────────────────── */
+.log { max-height: 320px; overflow-y: auto; }
+.log-i { font-size: 12.5px; padding: 6px 0; border-bottom: 1px solid #EFE7D3; color: #4C4436; line-height: 1.45; }
+.log-i .t { color: #B0A48A; font-size: 10px; margin-right: 6px; }
+.log-i.pen { font-family: Charter, Cambria, Georgia, serif; font-style: italic; color: var(--red); }
+.log-i.gold { color: #6E4E0E; font-weight: 600; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat { background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; }
+.stat b { display: block; font-size: 16px; }
+.stat span { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+textarea.save { width: 100%; height: 74px; font-size: 10px; font-family: ui-monospace, Menlo, monospace; border: 1px solid var(--rule); border-radius: 8px; padding: 8px; background: #FFF; color: var(--ink); resize: none; }
+
+/* ── legacy ─────────────────────────────────────────────── */
+.legacy-hero { text-align: center; padding: 20px 14px; }
+.legacy-hero .n { font-family: Charter, Cambria, Georgia, serif; font-size: 42px; font-weight: 700; color: var(--brass); }
+.legacy-hero .l { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+.grad-row { font-size: 12.5px; padding: 6px 0; border-bottom: 1px solid #EFE7D3; display: flex; justify-content: space-between; }
+
+/* ── toasts ─────────────────────────────────────────────── */
+.toasts { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 90; width: min(94vw, 420px); pointer-events: none; }
+.toast { background: var(--ink); color: #F3EDDF; border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.25); opacity: 0; transform: translateY(-8px); transition: all .3s; line-height: 1.4; }
+.toast.show { opacity: 1; transform: none; }
+.toast.gold { background: #6E4E0E; }
+.toast.red { background: var(--red); }
+.toast .serif { font-style: italic; }
+
+details.how { margin-bottom: 10px; }
+details.how summary { font-size: 12px; color: var(--dim); cursor: pointer; padding: 4px 2px; }
+details.how p { font-size: 12.5px; color: #4C4436; line-height: 1.55; padding: 6px 2px; }
+.footer { text-align: center; font-size: 10px; color: #B0A48A; padding: 18px 0 8px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="stampRough" x="-20%" y="-20%" width="140%" height="140%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="7" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="3.5" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+
+<div class="app">
+<header class="hdr">
+  <div class="hdr-top">
+    <div>
+      <h1>Grade <em>Expectations</em></h1>
+      <div class="hdr-sub">A Music Academy Idle</div>
+    </div>
+    <button class="mute-btn" id="muteBtn" aria-label="Toggle sound">♪</button>
+  </div>
+  <div class="res-strip">
+    <div class="res"><div class="res-l">Fees</div><div class="res-v mono" id="rMoney">$0</div></div>
+    <div class="res"><div class="res-l">Renown</div><div class="res-v mono" id="rRenown">0</div></div>
+    <div class="res"><div class="res-l">Alumni</div><div class="res-v mono brass" id="rAlumni">0</div></div>
+    <div class="res"><div class="res-l">Legacy</div><div class="res-v mono brass" id="rLegacy">0</div></div>
+  </div>
+</header>
+
+<div class="season" id="seasonBox">
+  <div class="season-row">
+    <div>
+      <div class="season-t" id="seasonTitle">Next exam session</div>
+      <div class="season-c mono" id="seasonCount">—</div>
+    </div>
+    <button class="season-btn" id="enterAllBtn" style="display:none">Enter all ready</button>
+  </div>
+</div>
+
+<div class="fx-row" id="fxRow"></div>
+
+<nav class="tabs">
+  <button class="tab on" data-tab="studio">Studio</button>
+  <button class="tab" data-tab="academy">Academy</button>
+  <button class="tab" data-tab="records">Records</button>
+  <button class="tab" data-tab="legacy">Legacy</button>
+</nav>
+
+<!-- ── STUDIO ── -->
+<main class="panel on" id="p-studio">
+  <details class="how">
+    <summary>How to play</summary>
+    <p>Students practise on their own. Every so often an <b>exam session</b> opens — enter anyone at 100%+ readiness to advance them a grade and collect fees &amp; renown. Enter early and they might fail; hold past 100% and they might take a <b>High Distinction</b>. Keep motivation up (pep talks, recitals) or students slack off — and eventually quit. Push a student all the way from Preliminary to <b>LMusA</b> and they graduate as an Alumnus, boosting the whole academy. Salaries drain every second; exam fees arrive in lumps. January is coming. Plan accordingly.</p>
+  </details>
+
+  <div class="studio-actions">
+    <button class="big-btn btn-ink" id="masterBtn">Masterclass</button>
+    <button class="big-btn btn-brass" id="recitalBtn">Recital</button>
+    <button class="big-btn btn-line" id="enrolBtn">Enrol</button>
+  </div>
+  <div class="cap-line"><span id="capLine"></span> · <span id="superLine"></span></div>
+
+  <div id="roster"></div>
+</main>
+
+<!-- ── ACADEMY ── -->
+<main class="panel" id="p-academy">
+  <div class="sect">Facilities</div>
+  <div class="card" id="shopBuildings"></div>
+  <div class="sect">Staff</div>
+  <div class="card" id="shopStaff"></div>
+  <div class="sect">Administration <small style="letter-spacing:0;text-transform:none">(unlocked with renown)</small></div>
+  <div class="card" id="shopAuto"></div>
+</main>
+
+<!-- ── RECORDS ── -->
+<main class="panel" id="p-records">
+  <div class="sect">Ledger</div>
+  <div class="stat-grid" id="statGrid"></div>
+  <div class="sect">Academy log</div>
+  <div class="card log" id="logBox"></div>
+  <div class="sect">Save</div>
+  <div class="card">
+    <p style="font-size:12px;color:var(--dim);line-height:1.5;margin-bottom:8px">This page keeps no data between visits — copy your save code somewhere safe, and paste it back to resume (with offline practice credited).</p>
+    <textarea class="save" id="saveBox" spellcheck="false" placeholder="Save code appears here / paste one to load"></textarea>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="big-btn btn-ink" id="exportBtn">Export save</button>
+      <button class="big-btn btn-line" id="importBtn">Import</button>
+    </div>
+  </div>
+</main>
+
+<!-- ── LEGACY ── -->
+<main class="panel" id="p-legacy">
+  <div class="legacy-hero card">
+    <div class="l">Legacy held</div>
+    <div class="n mono" id="legacyBig">0</div>
+    <p style="font-size:12.5px;color:var(--dim);line-height:1.55;margin-top:6px">Each Legacy point permanently raises practice speed and exam fees by 10%. Earn it by founding a new campus — trading in this academy, its students and its buildings. Alumni and Legacy are all you keep.</p>
+  </div>
+  <div class="card">
+    <div class="row">
+      <div>
+        <div style="font-weight:700;font-size:14px">Found a new campus</div>
+        <div style="font-size:12px;color:var(--dim);margin-top:2px" id="prestigeInfo"></div>
+      </div>
+      <button class="buy" id="prestigeBtn">Found</button>
+    </div>
+  </div>
+  <div class="sect">Honour board — graduates</div>
+  <div class="card" id="gradBoard"><div style="font-size:12.5px;color:var(--dim)">No graduates yet. The brass plaque awaits its first name.</div></div>
+</main>
+
+<div class="toasts" id="toasts"></div>
+<div class="footer">Grade Expectations v2.3 · desktop width fix</div>
+</div>
+
+<script>
+"use strict";
+/* ══════════════════════════════════════════════════════════
+   CONFIG — all tunables
+══════════════════════════════════════════════════════════ */
+const CONFIG = {
+  TICK_MS: 250,
+  GRADES: ["Preliminary","Grade 1","Grade 2","Grade 3","Grade 4","Grade 5","Grade 6","Grade 7","Grade 8","AMusA","LMusA"],
+  GRADE_COLORS: ["#8A8F98","#7B9E87","#5E9E6F","#3F8F8C","#3F6FA8","#5E5EA8","#7E4FA8","#A84F8F","#B8474C","#C06A2E","#A87B1F"],
+  REQ_BASE: 25,           REQ_GROWTH: 2.45,     // practice points to reach 100% readiness
+  OVERCAP: 1.30,                                // readiness can bank up to 130%
+  PRACTICE_BASE: 1.0,     GRADE_FOCUS: 1.6,     // pp/sec, per-grade rate growth — v1.1: raised 1.22→1.6 to close the gap with REQ_GROWTH (2.45), which compounded into a Grade 4-6+ wall
+  UNSUPERVISED: 0.35,                           // rate multiplier when not covered by staff
+  FOUNDER_COVERS: 3,      TEACHER_COVERS: 4,
+  TEACHER_COST: 140,      TEACHER_COST_G: 1.75,
+  TEACHER_SALARY: 0.35,   TEACHER_SALARY_G: 1.22,   // $/sec each
+  TUITION_BASE: 0.25,     TUITION_G: 1.45,      // $/sec per student by grade
+  GRANT: 0.15,                                  // council arts grant, $/sec floor
+  FEE_BASE: 30,           FEE_G: 2.2,           // exam pass payout
+  RENOWN_BASE: 5,         RENOWN_G: 1.65,
+  HONOURS: [ ["Pass",1], ["Credit",1.6], ["Distinction",2.6], ["High Distinction",4.2] ],
+  ENROL_BASE: 25,         ENROL_G: 1.45,
+  START_CAP: 3,           ROOM_CAP: 2,
+  MOT_DECAY: 0.30,        MOT_DECAY_GRADE: 0.022,   // per sec
+  MOT_LOW: 35,            DROPOUT_SECS: 22,
+  PEP_GAIN: 22,           PEP_CD: 18,
+  MASTER_SECS: 7,         MASTER_CD: 15,        // masterclass = N sec of practice, all students
+  RECITAL_CD: 45,         RECITAL_MOT: 35,
+  SEASON_PERIOD: 48,      SEASON_WINDOW: 12,    // seconds
+  EXAM_MIN_READY: 0.60,   PASS_FLOOR: 0.75,     // score threshold to pass
+  FAIL_PROG_LOSS: 0.15,   FAIL_MOT_LOSS: 25,
+  ALUMNI_MULT: 0.04,      LEGACY_MULT: 0.10,
+  PRESTIGE_MIN_ALUMNI: 3,
+  EVENT_GAP: [55, 115],   EXCUSE_GAP: [18, 34],
+  OFFLINE_CAP_H: 8,       OFFLINE_EFF: 0.6,
+};
+
+const BUILDINGS = [
+  { id:"room",     name:"Practice Room",       desc:"+2 student capacity",                       base:60,  g:1.9 },
+  { id:"piano",    name:"Grand Piano",          desc:"All practice ×1.25",                        base:220, g:2.5 },
+  { id:"library",  name:"Sheet Music Library",  desc:"Exam fees & renown ×1.2",                   base:260, g:2.5 },
+  { id:"metro",    name:"Metronome Cupboard",   desc:"Motivation decay −8%",                      base:120, g:2.1, max:8 },
+  { id:"cafe",     name:"Bubble Tea Machine",   desc:"Motivation decay −15%. Non-negotiable.",    base:500, g:1,   max:1 },
+  { id:"hall",     name:"Recital Hall",         desc:"Unlocks recitals",                          base:400, g:1,   max:1 },
+];
+
+const AUTOMATIONS = [
+  { id:"registrar",   name:"Enrolment Registrar", renown:80,  cash:250,  desc:"Auto-enrols a student whenever a place is free" },
+  { id:"coordinator", name:"Exam Coordinator",    renown:150, cash:400,  desc:"Auto-enters students at 100%+ when a session opens" },
+  { id:"deputy",      name:"Deputy Head",         renown:300, cash:800,  desc:"Auto pep-talks whoever is most miserable" },
+  { id:"impresario",  name:"Impresario",          renown:700, cash:2000, desc:"Auto-stages recitals whenever possible" },
+];
+
+/* ══════════════════════════════════════════════════════════
+   DATA — names, excuses, examiner's red pen
+══════════════════════════════════════════════════════════ */
+const DATA = {
+  first: ["Viola","Melody","Aria","Harmony","Octavia","Reed","Carol","Clef","Camden","Ivy","Barry","Frankie","Cadence","Al","Belle","Ludwig","Clara","Wolfie","Freddie","Nina","Etta","Otis","Pearl","Miles","Ella","Duke","Billie","Sonny","Dinah","Chet","Amadea","Theo","Hazel","Gus","Poppy","Felix"],
+  last:  ["Tone","Sharp","Flat","Keys","Baton","Segno","Canto","Rubato","Staccato","Legato","Tempo","Chord","Quaver","Bridge","Reedman","Strings","Tuner","Forte","Piano","Vivace","Presto","Adagio","Coda","Clefton","Barline","Triplet","Octave","Fermata","Glissando","Marcato"],
+  excuses: [
+    "says the dog ate their Hanon.",
+    "claims the metronome was 'being passive-aggressive'.",
+    "practised the wrong piece for a week. Confidently.",
+    "insists B flat is a 'lifestyle choice'.",
+    "spent the lesson explaining why they couldn't practise.",
+    "says their piano 'sounds weird at home'. It's the same piano.",
+    "has renamed the difficult bar 'the cursed bar' and refuses to enter it.",
+    "reports that scales are 'a scam invented by Big Piano'.",
+    "practised, but only the first line. Forty times.",
+    "left their music at Nan's. Again. Nan lives interstate.",
+    "says the left hand is 'more of a decorative feature'.",
+    "attempted the piece at double speed 'to get it over with'.",
+    "swears they practised. The dust on the lid disagrees.",
+    "wants to know if the exam accepts interpretive humming.",
+    "argues the repeat signs are 'optional at best'.",
+    "has been playing the right notes in an order of their own devising.",
+    "claims their teacher said rests are 'just suggestions'.",
+    "asks daily whether Grade 2 has 'a skip option'.",
+  ],
+  passRemarks: [
+    "A confident account, marred only by a tempo best described as 'startled'.",
+    "The candidate and the beat arrived separately, but both arrived.",
+    "Secure, musical, and mercifully brief.",
+    "Dynamics observed. Some of them were even the printed ones.",
+    "An assured performance. The piano has forgiven them.",
+    "The trills were negotiated rather than played, but negotiations succeeded.",
+    "Pedalling generous to a fault. The fault was bar 12.",
+    "A stylish reading, if the style in question is 'brisk'.",
+    "The candidate smiled at the examiner. The scales smiled at no one.",
+    "Every repeat honoured. The examiner has aged accordingly.",
+    "Sight-reading dispatched with the confidence of the unburdened.",
+    "A warm tone throughout, particularly in the wrong notes.",
+  ],
+  failRemarks: [
+    "The piece and the candidate remain on distant terms.",
+    "An ambitious tempo, chosen apparently mid-performance.",
+    "The left hand pursued a bold independent career.",
+    "Bar 12 claimed another victim.",
+    "The candidate played from memory. Not, regrettably, the memory of this piece.",
+    "Rests were treated as a personal affront and skipped entirely.",
+    "A performance of two halves, neither of them the right one.",
+    "The aural tests revealed a candidate at peace with uncertainty.",
+    "Scales attempted in the spirit of exploration rather than accuracy.",
+    "The examiner admires the candidate's optimism.",
+    "Key signature acknowledged in principle, if not in practice.",
+    "The metronome marking was observed from a respectful distance.",
+  ],
+  events: [
+    { txt:"A parent delivers Tim Tams to the staffroom.", motAll:12 },
+    { txt:"The piano tuner finally shows up.", practice:1.3, dur:30 },
+    { txt:"Humidity warps the Room 2 upright.", practice:0.8, dur:25 },
+    { txt:"The local paper runs a glowing feature on the academy.", fees:1.25, dur:30 },
+    { txt:"Someone left a metronome running all night. Morale suffers.", decay:1.35, dur:25 },
+    { txt:"A council arts grant lands out of nowhere.", cash:60 },
+    { txt:"Corridor scales flash-mob. Weirdly energising.", practice:1.2, motAll:5, dur:20 },
+    { txt:"Eisteddfod season rumours boost everyone's focus.", practice:1.15, dur:35 },
+  ],
+  recitals: ["An Evening of Mostly Correct Notes","Sonatina Showcase (and Snacks)","The Semi-Annual Scale Spectacular","Twelve Students, One Piano, No Refunds","Recital: This Time With Dynamics","A Concert of Considerable Effort"],
+};
+
+/* ══════════════════════════════════════════════════════════
+   STATE
+══════════════════════════════════════════════════════════ */
+let S = null;
+let nextId = 1;
+
+function newGame(keepLegacy = 0, keepGrads = null, keepStats = null) {
+  return {
+    v: 1, t: Date.now(),
+    money: 50, renown: 0, alumni: 0, legacy: keepLegacy,
+    students: [],
+    teachers: 0,
+    b: { room:0, piano:0, library:0, metro:0, cafe:0, hall:0 },
+    auto: { registrar:false, coordinator:false, deputy:false, impresario:false },
+    seasonT: 0, windowWas: false,
+    masterCd: 0, recitalCd: 0,
+    fx: [],                       // {label, practice, decay, fees, until}
+    strike: false,
+    eventT: rand(CONFIG.EVENT_GAP[0], CONFIG.EVENT_GAP[1]),
+    excuseT: rand(CONFIG.EXCUSE_GAP[0], CONFIG.EXCUSE_GAP[1]),
+    stats: keepStats || { passes:0, fails:0, hds:0, dropouts:0, recitals:0, earned:0, campuses:0, playSec:0 },
+    grads: keepGrads || [],       // {name, talent}
+  };
+}
+
+/* ══════════════════════════════════════════════════════════
+   UTIL
+══════════════════════════════════════════════════════════ */
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const rand = (a,b)=>a+Math.random()*(b-a);
+const pick = arr=>arr[Math.floor(Math.random()*arr.length)];
+function fmt(n){
+  if (n < 0) return "-" + fmt(-n);
+  if (n < 1000) return (Math.round(n*10)/10).toString().replace(/\.0$/,"");
+  const u = [["k",1e3],["M",1e6],["B",1e9],["T",1e12]];
+  for (let i=u.length-1;i>=0;i--) if (n >= u[i][1]) return (n/u[i][1]).toFixed(n/u[i][1]<100?1:0)+u[i][0];
+  return Math.round(n).toString();
+}
+const fm$ = n => "$" + fmt(n);
+
+/* ── instrument icons (random per student) — same icon set as the clef ── */
+const INSTRUMENTS = [
+  { name:"violin", color:"#A85D2E", d:"M11,2A1,1 0 0,0 10,3V5L10,9A0.5,0.5 0 0,0 10.5,9.5H12A0.5,0.5 0 0,1 12.5,10A0.5,0.5 0 0,1 12,10.5H10.5C9.73,10.5 9,9.77 9,9V5.16C7.27,5.6 6,7.13 6,9V10.5A2.5,2.5 0 0,1 8.5,13A2.5,2.5 0 0,1 6,15.5V17C6,19.77 8.23,22 11,22H13C15.77,22 18,19.77 18,17V15.5A2.5,2.5 0 0,1 15.5,13A2.5,2.5 0 0,1 18,10.5V9C18,6.78 16.22,5 14,5V3A1,1 0 0,0 13,2H11M10.75,16.5H13.25L12.75,20H11.25L10.75,16.5Z" },
+  { name:"trumpet", color:"#3D6E8C", d:"M22 6C21 11 15 11 15 11H4C3 11 2 10 2 10H1V14H2C2 14 3 13 4 13H4.3C4.1 13.3 4 13.6 4 14V16C4 17.1 4.9 18 6 18H7V19H9V18H10V19H12V18H13V19H15V18H16C17.1 18 18 17.1 18 16V14C18 13.9 18 13.7 17.9 13.6C19.6 14.2 21.4 15.4 22 18H23V6H22M6 16.5C5.7 16.5 5.5 16.3 5.5 16V14C5.5 13.7 5.7 13.5 6 13.5H7V16.5H6M9 16.5V13.5H10V16.5H9M12 16.5V13.5H13V16.5H12M16.5 16C16.5 16.3 16.3 16.5 16 16.5H15V13.5H16C16.3 13.5 16.5 13.7 16.5 14V16M9 10H7V9H9V10M12 10H10V9H12V10M15 10H13V9H15V10Z" },
+  { name:"saxophone", color:"#2E6B6B", d:"M4,2A1,1 0 0,0 3,3A1,1 0 0,0 4,4A3,3 0 0,1 7,7V8.66L7,15.5C7,19.1 9.9,22 13.5,22C17.1,22 20,19.1 20,15.5V13A1,1 0 0,0 21,12A1,1 0 0,0 20,11H14A1,1 0 0,0 13,12A1,1 0 0,0 14,13V15A1,1 0 0,1 13,16A1,1 0 0,1 12,15V11A1,1 0 0,0 13,10A1,1 0 0,0 12,9V8A1,1 0 0,0 13,7A1,1 0 0,0 12,6V5.5A3.5,3.5 0 0,0 8.5,2H4Z" },
+  { name:"guitar", color:"#6B7B3D", d:"M19.59,3H22V5H20.41L16.17,9.24C15.8,8.68 15.32,8.2 14.76,7.83L19.59,3M12,8A4,4 0 0,1 16,12C16,13.82 14.77,15.42 13,15.87V16A5,5 0 0,1 8,21A5,5 0 0,1 3,16A5,5 0 0,1 8,11H8.13C8.58,9.24 10.17,8 12,8M12,10.5A1.5,1.5 0 0,0 10.5,12A1.5,1.5 0 0,0 12,13.5A1.5,1.5 0 0,0 13.5,12A1.5,1.5 0 0,0 12,10.5M6.94,14.24L6.23,14.94L9.06,17.77L9.77,17.06L6.94,14.24Z" },
+  { name:"voice", color:"#6B3550", d:"M9,3A4,4 0 0,1 13,7H5A4,4 0 0,1 9,3M11.84,9.82L11,18H10V19A2,2 0 0,0 12,21A2,2 0 0,0 14,19V14A4,4 0 0,1 18,10H20L19,11L20,12H18A2,2 0 0,0 16,14V19A4,4 0 0,1 12,23A4,4 0 0,1 8,19V18H7L6.16,9.82C5.67,9.32 5.31,8.7 5.13,8H12.87C12.69,8.7 12.33,9.32 11.84,9.82M9,11A1,1 0 0,0 8,12A1,1 0 0,0 9,13A1,1 0 0,0 10,12A1,1 0 0,0 9,11Z" },
+  { name:"piano", color:"#54507A", d:"M20 2H4C2.9 2 2 2.9 2 4V20C2 21.11 2.9 22 4 22H20C21.11 22 22 21.11 22 20V4C22 2.9 21.11 2 20 2M14.74 14H15V20H9V14H9.31C9.86 14 10.3 13.56 10.3 13V4H13.75V13C13.75 13.56 14.19 14 14.74 14M4 4H6.8V13C6.8 13.56 7.24 14 7.79 14H8V20H4V4M20 20H16V14H16.26C16.81 14 17.25 13.56 17.25 13V4H20V20Z" },
+  { name:"triangle", color:"#6E7580", stroke:true, d:"M11,5 L5,19 L19,19 L13,5" },
+];
+function pickInstrument(){ return pick(INSTRUMENTS).name; }
+function instrumentIcon(name){
+  const ins = INSTRUMENTS.find(i=>i.name===name) || INSTRUMENTS[0];
+  const body = ins.stroke
+    ? `<path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="${ins.d}"/>`
+    : `<path fill="currentColor" d="${ins.d}"/>`;
+  return `<svg class="ins-ico" viewBox="0 0 24 24" width="17" height="17" style="color:${ins.color}" aria-hidden="true">${body}</svg>`;
+}
+
+/* ── ink-stamp exam results ── */
+const STAMP_STYLE = {
+  "PASS":              { lines: [ {t:"PASS",             size:26, ls:5,   y:96} ] },
+  "CREDIT":            { lines: [ {t:"CREDIT",            size:21, ls:3,   y:95} ] },
+  "NOT YET":           { lines: [ {t:"NOT YET",           size:20, ls:3,   y:95} ] },
+  "DISTINCTION":       { lines: [ {t:"DISTINCTION",       size:13, ls:1.5, y:93} ] },
+  "HIGH DISTINCTION":  { lines: [ {t:"HIGH",        size:14, ls:4,   y:83},
+                                   {t:"DISTINCTION", size:14, ls:1.3, y:105} ] },
+};
+function showStamp(studentId, text, tone){
+  const r = stuEls[studentId];
+  if (!r || !document.getElementById("stu"+studentId)) return;
+  const st = STAMP_STYLE[text] || { lines: [ {t:text, size:18, ls:2, y:95} ] };
+  const tilt = (Math.random()<0.5?-1:1) * rand(4,9);
+  const wrap = document.createElement("div");
+  wrap.className = "stamp-wrap";
+  wrap.style.transform = `rotate(${tilt}deg)`;
+  const textLines = st.lines.map(l =>
+    `<text x="88" y="${l.y}" text-anchor="middle" font-size="${l.size}" letter-spacing="${l.ls}">${l.t}</text>`
+  ).join("");
+  wrap.innerHTML = `
+    <svg class="stamp-svg stamp-${tone}" viewBox="0 0 176 176" filter="url(#stampRough)" aria-hidden="true">
+      <circle class="stamp-ring-outer" cx="88" cy="88" r="78"/>
+      <circle class="stamp-ring-inner" cx="88" cy="88" r="70"/>
+      ${textLines}
+    </svg>`;
+  const svg = wrap.querySelector(".stamp-svg");
+  svg.addEventListener("animationend", ()=>wrap.remove());
+  r.root.appendChild(wrap);
+}
+
+/* ── manuscript-staff readiness bar: geometry ── */
+const STAFF_SLOTS = 8;            // one octave, one note per 12.5% readiness — stops at C5 (100%)
+const STAFF_START_X = 48, STAFF_SPACING = 17;
+// C major scale, one octave: C4 (middle C) rising to C5. Only C4 needs a ledger
+// line (it falls below the five staff lines); C5 sits in the third space.
+const STAFF_PITCHES = [
+  {n:"C4",y:56,ledger:true},  {n:"D4",y:51,ledger:false}, {n:"E4",y:46,ledger:false},
+  {n:"F4",y:41,ledger:false}, {n:"G4",y:36,ledger:false}, {n:"A4",y:31,ledger:false},
+  {n:"B4",y:26,ledger:false}, {n:"C5",y:21,ledger:false},
+];
+function noteMarkup(i){
+  const x = STAFF_START_X + i*STAFF_SPACING;
+  const { y, ledger } = STAFF_PITCHES[i];
+  const stemUp = y > 26;
+  const x2 = x + (stemUp ? 4 : -4);
+  const y2 = stemUp ? y-16 : y+16;
+  const ledgerLine = ledger ? `<line class="staff-ledger" x1="${x-7}" y1="${y}" x2="${x+7}" y2="${y}"/>` : "";
+  return `<g class="staff-note">`
+    +ledgerLine
+    +`<line class="stem" x1="${x2}" y1="${y}" x2="${x2}" y2="${y2}"/>`
+    +`<ellipse cx="${x}" cy="${y}" rx="4" ry="3" transform="rotate(-18 ${x} ${y})"/>`
+    +`</g>`;
+}
+
+/* ══════════════════════════════════════════════════════════
+   DERIVED VALUES
+══════════════════════════════════════════════════════════ */
+function fxMult(key){ let m=1; for (const f of S.fx) if (f[key]) m*=f[key]; return m; }
+function practiceMult(){
+  return Math.pow(1.25,S.b.piano) * (1+CONFIG.ALUMNI_MULT*S.alumni) * (1+CONFIG.LEGACY_MULT*S.legacy)
+       * fxMult("practice") * (S.strike?0.6:1);
+}
+function feeMult(){
+  return Math.pow(1.2,S.b.library) * (1+CONFIG.ALUMNI_MULT*S.alumni) * (1+CONFIG.LEGACY_MULT*S.legacy) * fxMult("fees");
+}
+function decayMult(){ return Math.pow(0.92,S.b.metro) * (S.b.cafe?0.85:1) * fxMult("decay"); }
+function capacity(){ return CONFIG.START_CAP + CONFIG.ROOM_CAP*S.b.room; }
+function coverage(){
+  const cap = CONFIG.FOUNDER_COVERS + CONFIG.TEACHER_COVERS*S.teachers;
+  const n = S.students.length || 1;
+  return Math.min(1, cap/n);
+}
+function reqFor(g){ return CONFIG.REQ_BASE * Math.pow(CONFIG.REQ_GROWTH, g); }
+function rateFor(s){
+  const cov = coverage();
+  const covMult = cov + (1-cov)*CONFIG.UNSUPERVISED;
+  const motMult = 0.5 + 0.5*(s.mot/100);
+  return CONFIG.PRACTICE_BASE * Math.pow(CONFIG.GRADE_FOCUS, s.grade) * s.talent * covMult * motMult * practiceMult();
+}
+function enrolCost(){ return CONFIG.ENROL_BASE * Math.pow(CONFIG.ENROL_G, S.students.length); }
+function teacherCost(){ return CONFIG.TEACHER_COST * Math.pow(CONFIG.TEACHER_COST_G, S.teachers); }
+function salaryTotal(){
+  let t=0; for (let i=0;i<S.teachers;i++) t += CONFIG.TEACHER_SALARY*Math.pow(CONFIG.TEACHER_SALARY_G,i);
+  return t;
+}
+function tuitionTotal(){
+  let t=0; for (const s of S.students) t += CONFIG.TUITION_BASE*Math.pow(CONFIG.TUITION_G,s.grade);
+  return t;
+}
+function bCost(b){ return b.base * Math.pow(b.g, S.b[b.id]); }
+function readiness(s){ return s.prog / reqFor(s.grade); }
+function windowOpen(){ const p = S.seasonT % CONFIG.SEASON_PERIOD; return p >= CONFIG.SEASON_PERIOD - CONFIG.SEASON_WINDOW; }
+
+/* ══════════════════════════════════════════════════════════
+   STUDENTS
+══════════════════════════════════════════════════════════ */
+function makeStudent(grade=0){
+  const talentFloor = 0.8 + Math.min(0.25, S.renown/4000*0.25);
+  return { id: nextId++, name: pick(DATA.first)+" "+pick(DATA.last), instrument: pickInstrument(),
+    grade, prog: 0, mot: rand(70,95), talent: rand(talentFloor, 1.4),
+    pepCd: 0, zeroT: 0, entered: false };
+}
+function intakeGrade(){
+  const best = Math.max(0, ...S.students.map(s=>s.grade), S.grads.length?4:0);
+  return clamp(Math.floor(best/3), 0, 5);
+}
+function enrol(auto=false){
+  const c = enrolCost();
+  if (S.students.length >= capacity() || S.money < c) return false;
+  S.money -= c;
+  const s = makeStudent(intakeGrade());
+  S.students.push(s);
+  addStudentCard(s);
+  log(`${s.name} enrols at ${CONFIG.GRADES[s.grade]}.${auto?" (Registrar)":""}`);
+  sndClick(); return true;
+}
+function dropout(s){
+  S.stats.dropouts++;
+  removeStudent(s, `${s.name} quits to "focus on esports". The piano exhales.`, "red");
+}
+function removeStudent(s, msg, tone){
+  const el = document.getElementById("stu"+s.id);
+  if (el){ el.classList.add("gone"); setTimeout(()=>el.remove(), 500); }
+  S.students = S.students.filter(x=>x.id!==s.id);
+  delete stuEls[s.id];
+  if (msg) { log(msg); toast(msg, tone); }
+}
+
+/* ══════════════════════════════════════════════════════════
+   ACTIONS
+══════════════════════════════════════════════════════════ */
+function pep(s){
+  if (s.pepCd > 0) return;
+  s.mot = clamp(s.mot + CONFIG.PEP_GAIN, 0, 100);
+  s.zeroT = 0; s.pepCd = CONFIG.PEP_CD;
+  sndClick();
+}
+function masterclass(){
+  if (S.masterCd > 0 || !S.students.length) return;
+  for (const s of S.students){
+    s.prog = Math.min(s.prog + rateFor(s)*CONFIG.MASTER_SECS, reqFor(s.grade)*CONFIG.OVERCAP);
+    s.mot = clamp(s.mot+4,0,100);
+  }
+  S.masterCd = CONFIG.MASTER_CD;
+  log("Masterclass held. Everyone pretends to take notes; most actually do.");
+  sndArp([392,494]);
+}
+function recitalCost(){ return 30 + 12*S.students.length; }
+function recital(auto=false){
+  if (!S.b.hall || S.recitalCd > 0 || !S.students.length) return;
+  const c = recitalCost();
+  if (S.money < c) return;
+  S.money -= c;
+  const tickets = c*1.25, ren = S.students.reduce((a,s)=>a+(s.grade+1),0) * feeMult();
+  S.money += tickets; S.renown += ren; S.stats.recitals++;
+  for (const s of S.students) s.mot = clamp(s.mot + CONFIG.RECITAL_MOT, 0, 100), s.zeroT = 0;
+  S.recitalCd = CONFIG.RECITAL_CD;
+  log(`Recital: "${pick(DATA.recitals)}". Tickets ${fm$(tickets)}, renown +${fmt(ren)}.${auto?" (Impresario)":""}`, "gold");
+  sndArp([330,392,494]);
+}
+function hireTeacher(){
+  const c = teacherCost();
+  if (S.money < c) return;
+  S.money -= c; S.teachers++;
+  log(`Teacher #${S.teachers} hired. Salary joins the payroll immediately; gratitude pending.`);
+  sndClick(); buildAcademy();
+}
+function buyBuilding(b){
+  if (b.max && S.b[b.id] >= b.max) return;
+  const c = bCost(b);
+  if (S.money < c) return;
+  S.money -= c; S.b[b.id]++;
+  log(`${b.name} ${b.max===1?"installed":"acquired ("+S.b[b.id]+")"}.`);
+  sndClick(); buildAcademy();
+}
+function buyAuto(a){
+  if (S.auto[a.id] || S.renown < a.renown || S.money < a.cash) return;
+  S.money -= a.cash; S.auto[a.id] = true;
+  log(`${a.name} appointed. The admin burden lightens.`);
+  sndClick(); buildAcademy();
+}
+
+/* ── exams ── */
+function enterExam(s){
+  if (!windowOpen() || s.entered || readiness(s) < CONFIG.EXAM_MIN_READY) return;
+  s.entered = true;
+  const r = Math.min(readiness(s), CONFIG.OVERCAP);
+  const motF = 0.6 + 0.4*(s.mot/100);
+  const score = r * motF * s.talent + rand(-0.06, 0.06);
+  if (score >= CONFIG.PASS_FLOOR) {
+    let h = 0;
+    if (score >= 1.15) h = 3; else if (score >= 1.02) h = 2; else if (score >= 0.9) h = 1;
+    passExam(s, h);
+  } else failExam(s);
+}
+function passExam(s, h){
+  const [hName, hMult] = CONFIG.HONOURS[h];
+  const fee = CONFIG.FEE_BASE * Math.pow(CONFIG.FEE_G, s.grade) * feeMult();
+  const ren = CONFIG.RENOWN_BASE * Math.pow(CONFIG.RENOWN_G, s.grade) * hMult * feeMult();
+  S.money += fee; S.renown += ren; S.stats.passes++; S.stats.earned += fee;
+  if (h===3) S.stats.hds++;
+  const gradeName = CONFIG.GRADES[s.grade];
+  if (s.grade >= CONFIG.GRADES.length-1) {
+    S.alumni++; S.grads.unshift({ name:s.name, talent:s.talent });
+    if (S.grads.length>30) S.grads.pop();
+    removeStudent(s, `🎓 ${s.name} passes LMusA with ${hName} and GRADUATES. Alumni bonus +4%.`, "gold");
+    sndArp([262,330,392,523]); buildGradBoard();
+  } else {
+    s.grade++; s.prog = 0; s.mot = clamp(s.mot+15,0,100); s.zeroT = 0;
+    toast(`${s.name} — ${gradeName}: <b>${hName}</b> · +${fm$(fee)}`, h===3?"gold":"");
+    log(`${s.name} passes ${gradeName} (${hName}). +${fm$(fee)}, +${fmt(ren)} renown.`, h===3?"gold":"");
+    log(`Examiner: "${pick(DATA.passRemarks)}"`, "pen");
+    sndArp(h===3 ? [330,415,494,659] : [392,523]);
+    updateGradePill(s);
+    showStamp(s.id, hName.toUpperCase(), h===3?"brass":"red");
+  }
+}
+function failExam(s){
+  S.stats.fails++;
+  s.prog *= (1-CONFIG.FAIL_PROG_LOSS);
+  s.mot = clamp(s.mot-CONFIG.FAIL_MOT_LOSS,0,100);
+  toast(`${s.name} fails ${CONFIG.GRADES[s.grade]}.`, "red");
+  log(`${s.name} does not satisfy the examiners at ${CONFIG.GRADES[s.grade]}.`);
+  log(`Examiner: "${pick(DATA.failRemarks)}"`, "pen");
+  sndFail();
+  showStamp(s.id, "NOT YET", "red");
+}
+function enterAllReady(){
+  if (!windowOpen()) return;
+  for (const s of [...S.students]) if (!s.entered && readiness(s) >= 1) enterExam(s);
+}
+
+/* ── prestige ── */
+let prestigeArmed = false;
+function prestige(){
+  if (S.alumni < CONFIG.PRESTIGE_MIN_ALUMNI) return;
+  if (!prestigeArmed){
+    prestigeArmed = true;
+    document.getElementById("prestigeBtn").textContent = "Sure?";
+    setTimeout(()=>{ prestigeArmed=false; renderLegacy(); }, 3000);
+    return;
+  }
+  const gain = S.alumni;
+  const stats = S.stats; stats.campuses++;
+  const legacy = S.legacy + gain, grads = S.grads;
+  S = newGame(legacy, grads, stats);
+  prestigeArmed = false;
+  document.getElementById("roster").innerHTML = "";
+  for (const k in stuEls) delete stuEls[k];
+  enrolFree();
+  buildAcademy(); buildGradBoard();
+  log(`🏛 A new campus is founded. +${gain} Legacy. The removalists broke one piano; we do not speak of it.`, "gold");
+  toast(`New campus founded — +${gain} Legacy`, "gold");
+  sndArp([262,330,392,523,659]);
+}
+function enrolFree(){
+  const s = makeStudent(0);
+  S.students.push(s); addStudentCard(s);
+}
+
+/* ══════════════════════════════════════════════════════════
+   EVENTS & FLAVOUR
+══════════════════════════════════════════════════════════ */
+function fireEvent(){
+  const e = pick(DATA.events);
+  if (e.motAll) for (const s of S.students) s.mot = clamp(s.mot+e.motAll,0,100);
+  if (e.cash) S.money += e.cash * (1 + 0.2*S.legacy);
+  if (e.dur){
+    const f = { label: e.txt.slice(0, 34)+"…", until: S.stats.playSec + e.dur };
+    if (e.practice) f.practice = e.practice;
+    if (e.decay) f.decay = e.decay;
+    if (e.fees) f.fees = e.fees;
+    S.fx.push(f);
+  }
+  log(e.txt);
+  renderFx();
+}
+function fireExcuse(){
+  const c = S.students.filter(s=>s.mot < 45);
+  if (!c.length) return;
+  const s = pick(c);
+  log(`${s.name.split(" ")[0]} ${pick(DATA.excuses)}`);
+}
+
+/* ══════════════════════════════════════════════════════════
+   TICK
+══════════════════════════════════════════════════════════ */
+function tick(dt){
+  S.stats.playSec += dt;
+  S.seasonT += dt;
+  S.masterCd = Math.max(0, S.masterCd-dt);
+  S.recitalCd = Math.max(0, S.recitalCd-dt);
+
+  // effects expiry
+  const hadFx = S.fx.length;
+  S.fx = S.fx.filter(f=>f.until > S.stats.playSec);
+  if (S.fx.length !== hadFx) renderFx();
+
+  // money: tuition + grant − salaries
+  const income = tuitionTotal() + CONFIG.GRANT;
+  const out = salaryTotal();
+  S.money += (income - out) * dt;
+  if (S.money < 0){
+    S.money = 0;
+    if (!S.strike){ S.strike = true; log("Payroll missed. The staff are teaching at 60% enthusiasm and 100% pointed silence.", "pen"); renderFx(); }
+  } else if (S.strike && S.money > out*20){
+    S.strike = false; log("Back pay settled. Staff morale restored; the staffroom biscuit tin refilled."); renderFx();
+  }
+
+  // students
+  const dm = decayMult();
+  for (const s of [...S.students]){
+    s.prog = Math.min(s.prog + rateFor(s)*dt, reqFor(s.grade)*CONFIG.OVERCAP);
+    s.mot = clamp(s.mot - (CONFIG.MOT_DECAY + CONFIG.MOT_DECAY_GRADE*s.grade)*dm*dt, 0, 100);
+    s.pepCd = Math.max(0, s.pepCd-dt);
+    if (s.mot <= 0){ s.zeroT += dt; if (s.zeroT >= CONFIG.DROPOUT_SECS) dropout(s); }
+    else s.zeroT = 0;
+  }
+
+  // exam window transitions
+  const open = windowOpen();
+  if (open && !S.windowWas){
+    for (const s of S.students) s.entered = false;
+    log("— The examiners arrive. Session open. —");
+    sndClick();
+    if (S.auto.coordinator) for (const s of [...S.students]) if (readiness(s)>=1) enterExam(s);
+  }
+  if (!open && S.windowWas){
+    log("— Session closed. The examiners depart in a modest sedan. —");
+  }
+  S.windowWas = open;
+
+  // automation
+  if (S.auto.registrar && S.students.length < capacity() && S.money > enrolCost()*2) enrol(true);
+  if (S.auto.deputy){
+    let worst=null; for (const s of S.students) if (s.pepCd<=0 && s.mot<55 && (!worst || s.mot<worst.mot)) worst=s;
+    if (worst) pep(worst);
+  }
+  if (S.auto.impresario && S.b.hall && S.recitalCd<=0 && S.money > recitalCost()*3 && S.students.length>=3) recital(true);
+
+  // flavour timers
+  S.eventT -= dt;
+  if (S.eventT <= 0){ fireEvent(); S.eventT = rand(CONFIG.EVENT_GAP[0], CONFIG.EVENT_GAP[1]); }
+  S.excuseT -= dt;
+  if (S.excuseT <= 0){ fireExcuse(); S.excuseT = rand(CONFIG.EXCUSE_GAP[0], CONFIG.EXCUSE_GAP[1]); }
+}
+
+/* ══════════════════════════════════════════════════════════
+   RENDER
+══════════════════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+const stuEls = {}; // id -> refs
+const shopEls = {}; // id -> refs
+
+function addStudentCard(s){
+  const d = document.createElement("div");
+  d.className = "card stu"; d.id = "stu"+s.id;
+  const notes = "♪".repeat(clamp(1+Math.round((s.talent-0.8)/0.15),1,5));
+  d.innerHTML = `
+    <span class="warn-tag" style="display:none">ABOUT TO QUIT</span>
+    <div class="stu-head">
+      <div><span class="stu-name">${instrumentIcon(s.instrument)}${s.name}</span> <span class="stu-talent">${notes}</span></div>
+      <span class="grade-pill"></span>
+    </div>
+    <div class="staff-wrap">
+      <div class="bar-lbl"><span>Readiness</span><span class="mono pv">0%</span></div>
+      <svg class="staff-svg" viewBox="0 -1 197 64" preserveAspectRatio="xMinYMid meet" aria-hidden="true">
+        <path class="staff-clef" transform="translate(8,36) scale(0.03,-0.03)" d="M376 415C374 427 376 428 382 434C490 535 572 662 572 815C572 902 548 988 507 1048C492 1070 466 1098 455 1098C441 1098 410 1072 390 1050C316 968 292 843 292 739C292 681 299 616 306 575C308 563 309 561 297 551C153 432 0 289 0 87C0 -87 119 -252 364 -252C387 -252 413 -250 433 -246C444 -244 446 -243 448 -255C460 -322 475 -409 475 -456C475 -604 375 -622 316 -622C262 -622 236 -606 236 -593C236 -586 245 -583 268 -576C299 -567 335 -540 335 -482C335 -427 300 -380 239 -380C172 -380 132 -433 132 -495C132 -560 171 -658 322 -658C389 -658 519 -628 519 -458C519 -401 501 -306 490 -244C488 -232 489 -233 503 -227C604 -187 671 -102 671 11C671 139 577 252 430 252C404 252 404 252 401 270ZM470 943C503 943 530 916 530 861C530 750 435 660 356 591C349 585 345 586 343 599C339 625 337 659 337 691C337 847 409 943 470 943ZM361 262C364 243 364 244 346 238C258 208 201 129 201 44C201 -46 248 -110 316 -133C324 -136 336 -139 343 -139C351 -139 355 -134 355 -128C355 -121 347 -118 340 -115C298 -97 268 -54 268 -8C268 49 307 92 368 109C384 113 386 112 388 101L438 -197C440 -208 439 -208 424 -211C408 -214 388 -216 368 -216C193 -216 80 -119 80 20C80 79 90 158 173 252C233 319 279 356 326 394C336 402 338 401 340 390ZM430 103C428 115 429 118 441 117C522 110 589 42 589 -46C589 -109 551 -160 495 -188C483 -194 481 -194 479 -182Z"/>
+        <line class="staff-line" x1="34" y1="6" x2="187" y2="6"></line>
+        <line class="staff-line" x1="34" y1="16" x2="187" y2="16"></line>
+        <line class="staff-line" x1="34" y1="26" x2="187" y2="26"></line>
+        <line class="staff-line" x1="34" y1="36" x2="187" y2="36"></line>
+        <line class="staff-line" x1="34" y1="46" x2="187" y2="46"></line>
+        <line class="staff-cap" x1="34" y1="4" x2="34" y2="48"></line>
+        <g class="notes"></g>
+      </svg>
+    </div>
+    <div class="bar-wrap bar-mot"><div class="bar-lbl"><span>Motivation</span><span class="mono mv">0%</span></div><div class="bar"><div class="bar-in" style="width:0%"></div></div></div>
+    <div class="stu-foot">
+      <button class="stu-btn pep">Pep talk</button>
+      <button class="stu-btn enter wait">Enter exam</button>
+    </div>`;
+  $("roster").appendChild(d);
+  const refs = {
+    root:d, warn:d.querySelector(".warn-tag"), pill:d.querySelector(".grade-pill"),
+    staffNotes:d.querySelector(".notes"), noteCount:-1, progV:d.querySelector(".pv"),
+    motWrap:d.querySelector(".bar-mot"), motIn:d.querySelector(".bar-mot .bar-in"), motV:d.querySelector(".mv"),
+    pep:d.querySelector(".pep"), enter:d.querySelector(".enter"),
+  };
+  refs.pep.onclick = ()=>pep(s);
+  refs.enter.onclick = ()=>enterExam(s);
+  stuEls[s.id] = refs;
+  updateGradePill(s);
+}
+function updateGradePill(s){
+  const r = stuEls[s.id]; if (!r) return;
+  r.pill.textContent = CONFIG.GRADES[s.grade];
+  r.pill.style.background = CONFIG.GRADE_COLORS[s.grade];
+}
+function updateStudentCard(s){
+  const r = stuEls[s.id]; if (!r || !document.getElementById("stu"+s.id)) return;
+  const rd = readiness(s);
+  const count = clamp(Math.floor(rd*STAFF_SLOTS), 0, STAFF_SLOTS);
+  if (count !== r.noteCount){
+    let html = "";
+    for (let i=0;i<count;i++) html += noteMarkup(i);
+    r.staffNotes.innerHTML = html;
+    r.noteCount = count;
+  }
+  r.progV.textContent = Math.floor(rd*100)+"%";
+  r.root.classList.toggle("ready", rd>=1);
+  r.motIn.style.width = s.mot+"%";
+  r.motV.textContent = Math.floor(s.mot)+"%";
+  r.motWrap.classList.toggle("low", s.mot<60 && s.mot>=CONFIG.MOT_LOW);
+  r.motWrap.classList.toggle("crit", s.mot<CONFIG.MOT_LOW);
+  r.warn.style.display = s.zeroT>4 ? "" : "none";
+  r.pep.disabled = s.pepCd>0;
+  r.pep.textContent = s.pepCd>0 ? `Pep (${Math.ceil(s.pepCd)}s)` : "Pep talk";
+  const open = windowOpen();
+  const eligible = open && !s.entered && rd>=CONFIG.EXAM_MIN_READY;
+  r.enter.disabled = !eligible;
+  r.enter.classList.toggle("wait", !eligible);
+  r.enter.textContent = s.entered ? "Sat ✓" : open ? (rd>=1?"Enter exam":"Enter early") : "Await session";
+}
+function renderResources(){
+  $("rMoney").textContent = fm$(S.money);
+  $("rRenown").textContent = fmt(S.renown);
+  $("rAlumni").textContent = S.alumni;
+  $("rLegacy").textContent = S.legacy;
+}
+function renderSeason(){
+  const p = S.seasonT % CONFIG.SEASON_PERIOD;
+  const open = windowOpen();
+  $("seasonBox").classList.toggle("open", open);
+  $("seasonTitle").textContent = open ? "Exam session — doors open" : "Next exam session";
+  $("seasonCount").textContent = open
+    ? `Closes in ${Math.ceil(CONFIG.SEASON_PERIOD - p)}s`
+    : `Opens in ${Math.ceil(CONFIG.SEASON_PERIOD - CONFIG.SEASON_WINDOW - p)}s`;
+  const anyReady = S.students.some(s=>!s.entered && readiness(s)>=1);
+  $("enterAllBtn").style.display = open && anyReady ? "" : "none";
+}
+function renderStudioTop(){
+  $("capLine").textContent = `Students ${S.students.length}/${capacity()}`;
+  const covered = Math.min(S.students.length, CONFIG.FOUNDER_COVERS + CONFIG.TEACHER_COVERS*S.teachers);
+  $("superLine").textContent = `Supervised ${covered}/${S.students.length||0}${S.strike?" · STAFF UNPAID":""}`;
+  $("masterBtn").disabled = S.masterCd>0 || !S.students.length;
+  $("masterBtn").textContent = S.masterCd>0 ? `Masterclass ${Math.ceil(S.masterCd)}s` : "Masterclass";
+  const rc = recitalCost();
+  $("recitalBtn").disabled = !S.b.hall || S.recitalCd>0 || S.money<rc || !S.students.length;
+  $("recitalBtn").textContent = !S.b.hall ? "Recital 🔒" : S.recitalCd>0 ? `Recital ${Math.ceil(S.recitalCd)}s` : `Recital ${fm$(rc)}`;
+  const ec = enrolCost();
+  $("enrolBtn").disabled = S.students.length>=capacity() || S.money<ec;
+  $("enrolBtn").textContent = S.students.length>=capacity() ? "Rooms full" : `Enrol ${fm$(ec)}`;
+}
+function renderFx(){
+  const box = $("fxRow"); box.innerHTML = "";
+  if (S.strike){
+    const d = document.createElement("span"); d.className="fx bad"; d.textContent="⚠ Staff unpaid — practice ×0.6"; box.appendChild(d);
+  }
+  for (const f of S.fx){
+    const d = document.createElement("span");
+    d.className = "fx " + ((f.practice&&f.practice>1)||(f.fees&&f.fees>1)?"good":"bad");
+    d.textContent = f.label;
+    box.appendChild(d);
+  }
+}
+function buildAcademy(){
+  const bb = $("shopBuildings"); bb.innerHTML = "";
+  for (const b of BUILDINGS){
+    const owned = S.b[b.id], maxed = b.max && owned>=b.max;
+    const row = document.createElement("div"); row.className = "shop";
+    row.innerHTML = `<div><div class="shop-name">${b.name} <small>${owned?`· ${b.max===1?"owned":"×"+owned}`:""}</small></div>
+      <div class="shop-desc">${b.desc}</div></div>
+      <button class="buy${maxed?" owned":""}">${maxed?"Done":fm$(bCost(b))}</button>`;
+    const btn = row.querySelector("button");
+    if (!maxed) btn.onclick = ()=>buyBuilding(b);
+    shopEls[b.id] = { btn, b };
+    bb.appendChild(row);
+  }
+  const st = $("shopStaff"); st.innerHTML = "";
+  const trow = document.createElement("div"); trow.className = "shop";
+  trow.innerHTML = `<div><div class="shop-name">Hire Teacher <small>· ${S.teachers} on staff</small></div>
+    <div class="shop-desc">Supervises 4 students. Salary ${fm$(salaryTotal()+CONFIG.TEACHER_SALARY*Math.pow(CONFIG.TEACHER_SALARY_G,S.teachers))}/s total after hire.</div></div>
+    <button class="buy">${fm$(teacherCost())}</button>`;
+  trow.querySelector("button").onclick = hireTeacher;
+  shopEls.teacher = { btn: trow.querySelector("button") };
+  st.appendChild(trow);
+
+  const au = $("shopAuto"); au.innerHTML = "";
+  for (const a of AUTOMATIONS){
+    const owned = S.auto[a.id], locked = S.renown < a.renown;
+    const row = document.createElement("div"); row.className = "shop";
+    row.innerHTML = `<div><div class="shop-name">${a.name}</div><div class="shop-desc">${a.desc}${owned?"":` · needs ${fmt(a.renown)} renown`}</div></div>
+      <button class="buy${owned?" owned":""}">${owned?"Hired":locked?"🔒 "+fmt(a.renown)+"★":fm$(a.cash)}</button>`;
+    const btn = row.querySelector("button");
+    if (!owned) btn.onclick = ()=>buyAuto(a);
+    shopEls["auto_"+a.id] = { btn, a };
+    au.appendChild(row);
+  }
+}
+function refreshAcademy(){
+  for (const b of BUILDINGS){
+    const e = shopEls[b.id]; if (!e) continue;
+    const maxed = b.max && S.b[b.id]>=b.max;
+    if (!maxed) e.btn.disabled = S.money < bCost(b);
+  }
+  if (shopEls.teacher) shopEls.teacher.btn.disabled = S.money < teacherCost();
+  for (const a of AUTOMATIONS){
+    const e = shopEls["auto_"+a.id]; if (!e) continue;
+    if (!S.auto[a.id]){
+      const locked = S.renown < a.renown;
+      e.btn.disabled = locked || S.money < a.cash;
+      e.btn.textContent = locked ? "🔒 "+fmt(a.renown)+"★" : fm$(a.cash);
+    }
+  }
+}
+function renderRecords(){
+  const st = S.stats;
+  const net = tuitionTotal()+CONFIG.GRANT-salaryTotal();
+  $("statGrid").innerHTML = [
+    [st.passes,"exam passes"],[st.hds,"high distinctions"],[st.fails,"fails"],[st.dropouts,"dropouts"],
+    [st.recitals,"recitals"],[fm$(st.earned),"lifetime exam fees"],
+    [(net>=0?"+":"")+fm$(net)+"/s","cash flow"],[st.campuses,"campuses founded"],
+  ].map(([v,l])=>`<div class="stat"><b class="mono">${v}</b><span>${l}</span></div>`).join("");
+}
+function renderLegacy(){
+  $("legacyBig").textContent = S.legacy;
+  const ok = S.alumni >= CONFIG.PRESTIGE_MIN_ALUMNI;
+  $("prestigeInfo").textContent = ok
+    ? `Gain +${S.alumni} Legacy (one per alumnus this campus)`
+    : `Needs ${CONFIG.PRESTIGE_MIN_ALUMNI} alumni — you have ${S.alumni}`;
+  const btn = $("prestigeBtn");
+  btn.disabled = !ok;
+  if (!prestigeArmed) btn.textContent = "Found";
+}
+function buildGradBoard(){
+  const g = $("gradBoard");
+  if (!S.grads.length){ g.innerHTML = `<div style="font-size:12.5px;color:var(--dim)">No graduates yet. The brass plaque awaits its first name.</div>`; return; }
+  g.innerHTML = S.grads.map(x=>{
+    const notes = "♪".repeat(clamp(1+Math.round((x.talent-0.8)/0.15),1,5));
+    return `<div class="grad-row"><span class="serif"><b>${x.name}</b>, LMusA</span><span style="color:var(--brass)">${notes}</span></div>`;
+  }).join("");
+}
+
+/* ── log & toast ── */
+function log(msg, cls=""){
+  const box = $("logBox");
+  const d = document.createElement("div");
+  d.className = "log-i "+cls;
+  const mm = Math.floor(S.stats.playSec/60), ss = Math.floor(S.stats.playSec%60);
+  d.innerHTML = `<span class="t mono">${mm}:${String(ss).padStart(2,"0")}</span>${msg}`;
+  box.prepend(d);
+  while (box.children.length > 60) box.lastChild.remove();
+}
+function toast(msg, tone=""){
+  const t = document.createElement("div");
+  t.className = "toast "+tone; t.innerHTML = msg;
+  $("toasts").appendChild(t);
+  requestAnimationFrame(()=>t.classList.add("show"));
+  setTimeout(()=>{ t.classList.remove("show"); setTimeout(()=>t.remove(), 350); }, 3200);
+}
+
+/* ══════════════════════════════════════════════════════════
+   SOUND — tiny WebAudio plinks
+══════════════════════════════════════════════════════════ */
+let AC = null, muted = false;
+function ac(){ if (!AC) try { AC = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} return AC; }
+function note(freq, t0=0, dur=0.16, gain=0.08, type="triangle"){
+  const c = ac(); if (!c || muted) return;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(gain, c.currentTime+t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime+t0+dur);
+  o.connect(g).connect(c.destination);
+  o.start(c.currentTime+t0); o.stop(c.currentTime+t0+dur+0.02);
+}
+function sndClick(){ note(660,0,0.07,0.04,"sine"); }
+function sndArp(fs){ fs.forEach((f,i)=>note(f, i*0.09, 0.22, 0.07)); }
+function sndFail(){ note(196,0,0.3,0.07,"sawtooth"); note(185,0.12,0.35,0.06,"sawtooth"); }
+
+/* ══════════════════════════════════════════════════════════
+   SAVE / LOAD / OFFLINE
+══════════════════════════════════════════════════════════ */
+function exportSave(){
+  S.t = Date.now();
+  $("saveBox").value = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  $("saveBox").select();
+  try { document.execCommand("copy"); toast("Save code copied to clipboard"); } catch(e){ toast("Save code ready — copy it"); }
+}
+function importSave(){
+  try {
+    const raw = JSON.parse(decodeURIComponent(escape(atob($("saveBox").value.trim()))));
+    if (!raw || raw.v !== 1) throw 0;
+    S = Object.assign(newGame(), raw);
+    S.fx = []; S.strike = !!S.strike;
+    nextId = Math.max(1, ...S.students.map(s=>s.id+1));
+    // offline progress
+    const dtRaw = (Date.now() - (S.t||Date.now()))/1000;
+    const dt = clamp(dtRaw, 0, CONFIG.OFFLINE_CAP_H*3600) * CONFIG.OFFLINE_EFF;
+    if (dt > 30){
+      const gain = Math.max(0,(tuitionTotal()+CONFIG.GRANT-salaryTotal()))*dt;
+      S.money += gain;
+      for (const s of S.students){
+        s.mot = Math.max(35, s.mot - 0.05*dt);
+        s.prog = Math.min(s.prog + rateFor(s)*dt, reqFor(s.grade)*CONFIG.OVERCAP);
+        s.entered = false; s.zeroT = 0;
+      }
+      log(`While you were away (${Math.round(dtRaw/60)} min): students kept practising, tuition banked ${fm$(gain)}.`, "gold");
+    }
+    // rebuild UI
+    $("roster").innerHTML = "";
+    for (const k in stuEls) delete stuEls[k];
+    for (const s of S.students) addStudentCard(s);
+    buildAcademy(); buildGradBoard(); renderFx();
+    toast("Save loaded");
+  } catch(e){ toast("That save code didn't parse", "red"); }
+}
+
+/* ══════════════════════════════════════════════════════════
+   WIRING & LOOP
+══════════════════════════════════════════════════════════ */
+document.querySelectorAll(".tab").forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on", x===b));
+    document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("on", p.id==="p-"+b.dataset.tab));
+    if (b.dataset.tab==="records") renderRecords();
+    if (b.dataset.tab==="legacy") renderLegacy();
+  };
+});
+$("masterBtn").onclick = masterclass;
+$("recitalBtn").onclick = ()=>recital(false);
+$("enrolBtn").onclick = ()=>enrol(false);
+$("enterAllBtn").onclick = enterAllReady;
+$("prestigeBtn").onclick = prestige;
+$("exportBtn").onclick = exportSave;
+$("importBtn").onclick = importSave;
+$("muteBtn").onclick = ()=>{ muted = !muted; $("muteBtn").textContent = muted ? "♪̸" : "♪"; $("muteBtn").style.opacity = muted?0.4:1; };
+document.body.addEventListener("pointerdown", ()=>ac(), { once:true });
+
+S = newGame();
+enrolFree();
+buildAcademy(); buildGradBoard();
+log("The academy opens. One student, one piano, one council grant, unreasonable optimism.");
+
+let last = performance.now();
+setInterval(()=>{
+  const now = performance.now();
+  const dt = Math.min((now-last)/1000, 2);
+  last = now;
+  tick(dt);
+  renderResources(); renderSeason(); renderStudioTop(); refreshAcademy();
+  for (const s of S.students) updateStudentCard(s);
+  if (document.getElementById("p-records").classList.contains("on")) renderRecords();
+  if (document.getElementById("p-legacy").classList.contains("on")) renderLegacy();
+}, CONFIG.TICK_MS);
+</script>
+</body>
+</html>
