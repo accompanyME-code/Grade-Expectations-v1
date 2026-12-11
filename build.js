@@ -29,3 +29,12 @@ const out = R("src/page.html")
 if (/@@[A-Z]+@@/.test(out.replace(three, ""))) throw new Error("unreplaced marker");
 fs.writeFileSync(path.join(__dirname, "index.html"), out);
 console.log("index.html", (out.length/1024).toFixed(0) + " KB");
+
+// A shorter copy for reading and copying: identical game code, but Three.js is
+// loaded from the jsDelivr CDN (the same r149 npm build) instead of inlined.
+const lite = R("src/page.html")
+  .replace("<script>@@THREE@@</script>", () => '<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>')
+  .replace("@@JS@@", () => js)
+  .split("@@CLEF@@").join(CLEF);
+fs.writeFileSync(path.join(__dirname, "grade-expectations-source.html"), lite);
+console.log("grade-expectations-source.html", (lite.length/1024).toFixed(0) + " KB");
