@@ -735,8 +735,18 @@ function init3D(){
   buildInstancing();
   return true;
 }
+// free everything a rebuilt campus owned on the GPU: geometries (except the shared
+// primitives in G), materials, including material arrays, and their textures
+const SHARED_GEOMS = new Set(Object.values(G));
+function disposeTree(root){
+  root.traverse(o=>{
+    if (o.geometry && !SHARED_GEOMS.has(o.geometry)) o.geometry.dispose();
+    const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    for (const m of mats){ if (m.map) m.map.dispose(); m.dispose(); }
+  });
+}
 function rebuildCampus(){
-  if (campusGroup){ scene.remove(campusGroup); campusGroup.traverse(o=>{ if (o.geometry) o.geometry.dispose(); }); }
+  if (campusGroup){ scene.remove(campusGroup); disposeTree(campusGroup); }
   campusGroup = new T.Group();
   campusGroup.add(buildCampus());
   // per-room light: warm when students are practising, dim when empty
@@ -954,8 +964,12 @@ function render(){
   // students
   const occ = new Array(S.rooms).fill(0);
   const quitters = [];
+  const ready = [];
+  const byId = new Map(S.students.map(s=>[s.id, s]));
   for (const a of V.agents.values()){
     if (a.hidden) continue;
+    const st = byId.get(a.id);
+    if (st && !st.onBus && !a.quitting && readiness(st) >= 1) ready.push(a);
     if (!a.look){ a.look = lookFor(a.id); const s = S.students.find(x=>x.id===a.id); a.inst = s ? s.instrument : "violin"; }
     let pose, yaw;
     if (a.path.length){ pose = "walk"; yaw = facing(a, a.path[0][0], a.path[0][1]); }
@@ -1008,14 +1022,14 @@ function render(){
   }
   if (pendulum) pendulum.userData.holder.rotation.z = Math.sin(t*3.2)*0.45;
   renderer.render(scene, camera);
-  drawOverlay(quitters);
+  drawOverlay(quitters, ready);
 }
 function onStage(a){ return S.b.hall && a.y < HALL.y+22 && a.x > HALL.x && a.x < HALL.x+HALL.w; }
 function putCar(x, y, yaw, c){ L(x, 0.2, y, 0, yaw, 0); put("car", IDENT, LM, c); }
 const IDENT = new T.Matrix4();
 
 /* ── screen-space overlay: labels, stamps, floaters ── */
-function drawOverlay(quitters){
+function drawOverlay(quitters, ready){
   const c = octx;
   c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,ov.width,ov.height);
   c.setTransform(DPR,0,0,DPR,0,0);
@@ -1044,6 +1058,18 @@ function drawOverlay(quitters){
     c.fillStyle = "#201A12"; roundRect(c, sx-17, sy-22, 34, 17, 8); c.fill();
     c.fillStyle = "#F3EDDF"; c.font = "700 10.5px -apple-system, Helvetica, sans-serif";
     c.fillText("🎒 "+S.bus.riders.length, sx, sy-13.5);
+  }
+  // students ready for their exam: a small brass star, pulsing while the bus is boarding
+  const boarding = windowOpen();
+  const pulse = boarding && !V.reduced ? 1 + 0.22*Math.sin(V.t*6) : 1;
+  const r0 = clamp(1.3*V.cam.z, 4.5, 7.5)*pulse;
+  for (const a of ready){
+    const [sx,sy] = toScreen(a.x, a.y, 8.4);
+    if (sx < -10 || sx > VW+10 || sy < -10 || sy > VH+10) continue;
+    c.globalAlpha = boarding ? 1 : 0.85;
+    c.fillStyle = "#201A12"; c.beginPath(); c.arc(sx, sy, r0+1.6, 0, Math.PI*2); c.fill();
+    star(c, sx, sy, r0, boarding ? "#F2C94C" : "#C99A2E");
+    c.globalAlpha = 1;
   }
   // students about to quit
   for (const a of quitters){
@@ -1098,6 +1124,11 @@ function drawOverlay(quitters){
     }
     c.globalAlpha = 1;
   }
+}
+function star(c, x, y, r, fill){
+  c.fillStyle = fill; c.beginPath();
+  for (let i=0;i<10;i++){ const a = -Math.PI/2 + i*Math.PI/5, rr = i%2 ? r*0.45 : r; c.lineTo(x+Math.cos(a)*rr, y+Math.sin(a)*rr); }
+  c.closePath(); c.fill();
 }
 function roundRect(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
 function renderFallback(){

@@ -31,3 +31,12 @@ node build.js
 
 Open `index.html?sim` to load the game logic without rendering; `window.__GE`
 exposes it for balance simulations.
+
+## Balance simulations
+
+With Playwright installed, these run the game logic headless (`index.html?sim`):
+
+```bash
+node tools/sim.js active 3 2      # style (active|idle), runs, hours
+node tools/sim2.js 2 120          # balanced staffing vs never hiring teachers, runs, minutes
+```

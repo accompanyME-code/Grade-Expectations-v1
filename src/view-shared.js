@@ -242,7 +242,9 @@ function ambient(dt){
 }
 
 /* ── sound (tiny WebAudio plinks, from v2) ── */
+const MUTE_KEY = "gradeExpectations.muted";
 let AC = null, muted = false;
+try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch(e){}
 function ac(){ if (!AC) try { AC = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} return AC; }
 function note(freq, t0=0, dur=0.16, gain=0.07, type="triangle"){
   const c = ac(); if (!c || muted || c.state !== "running") return;

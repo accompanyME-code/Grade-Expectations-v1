@@ -222,7 +222,8 @@ $("officeBtn").onclick = ()=>showSheet(openSheet==="officeSheet" ? null : "offic
 $("masterBtn").onclick = masterclass;
 $("recitalBtn").onclick = ()=>recital(false);
 $("sendBtn").onclick = ()=>{ const n = sendReady(); if (n) { sndArp([392,494,587]); } };
-$("muteBtn").onclick = ()=>{ muted = !muted; $("muteBtn").style.opacity = muted ? 0.35 : 1; $("muteBtn").textContent = muted ? "♪̸" : "♪"; };
+function syncMute(){ $("muteBtn").style.opacity = muted ? 0.35 : 1; $("muteBtn").textContent = muted ? "♪̸" : "♪"; $("muteBtn").setAttribute("aria-pressed", muted); }
+$("muteBtn").onclick = ()=>{ muted = !muted; try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch(e){} syncMute(); };
 let prestigeArmed = false;
 $("prestigeBtn").onclick = ()=>{
   if (!canPrestige()) return;
@@ -330,7 +331,7 @@ function boot(){
     log("The academy opens. One student, one piano, one council grant, unreasonable optimism.");
     setTimeout(()=>ticker("Hold Open Day to welcome students in off the street."), 1200);
   }
-  init3D(); resize(); renderFx(); renderHud();
+  syncMute(); init3D(); resize(); renderFx(); renderHud();
   requestAnimationFrame(frame);
 }
 let lastT = performance.now(), acc = 0, uiAcc = 0, saveAcc = 0, hiddenAt = null;
@@ -371,7 +372,7 @@ document.getElementById("recenterBtn").addEventListener("click", ()=>{
 /* ── test/simulation hook ── */
 window.__GE = { get S(){ return S; }, set S(v){ S = v; }, tick, newGame, enrol, buyRoom, hireTeacher, buyFacility, buyResearch, buyAuto,
   sendReady, masterclass, recital, pep, prestige, canPrestige, readiness, capacity, roomCost, teacherCost, fCost, rCost,
-  supervises, netIncome, windowOpen, FACILITIES, RESEARCH, AUTOMATIONS, CONFIG, MAX_ROOMS, enrolFree,
+  supervises, coverage, netIncome, windowOpen, FACILITIES, RESEARCH, AUTOMATIONS, CONFIG, MAX_ROOMS, enrolFree,
   setEmit: f=>{ emit = f; } };
 
 if (SIM_ONLY){ S = newGame(); } else boot();

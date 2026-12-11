@@ -642,6 +642,10 @@ function applyOffline(seconds){
   log(`While you were away (${mins>=90 ? (mins/60).toFixed(1)+" h" : mins+" min"}): students kept practising, tuition banked ${fm$(gain)}.`, "gold");
   emit("offline", { gain, seconds });
 }
-function encodeSave(){ return btoa(unescape(encodeURIComponent(serialize()))); }
-function decodeSave(code){ return JSON.parse(decodeURIComponent(escape(atob(code.trim())))); }
+// Save codes are base64 of the UTF-8 JSON. This gives exactly the same codes as the
+// old btoa(unescape(encodeURIComponent(…))) form, so v2 and v3 codes still load.
+function b64FromBytes(bytes){ let s = ""; for (let i=0;i<bytes.length;i+=0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i+0x8000)); return btoa(s); }
+function bytesFromB64(b64){ const s = atob(b64); const out = new Uint8Array(s.length); for (let i=0;i<s.length;i++) out[i] = s.charCodeAt(i); return out; }
+function encodeSave(){ return b64FromBytes(new TextEncoder().encode(serialize())); }
+function decodeSave(code){ return JSON.parse(new TextDecoder().decode(bytesFromB64(code.trim().replace(/\s+/g, "")))); }
 
