@@ -55,7 +55,7 @@ const RESEARCH = [
 const AUTOMATIONS = [
   { id:"coordinator", name:"Exam Coordinator",    renown:250,  cash:1200,  desc:"Puts everyone at 100%+ on the exam bus" },
   { id:"deputy",      name:"Deputy Head",         renown:800,  cash:5000,  desc:"Pep-talks whoever is most miserable" },
-  { id:"registrar",   name:"Enrolment Registrar", renown:2500, cash:25000, desc:"Runs the open day for you whenever there's a free seat" },
+  { id:"registrar",   name:"Enrolment Registrar", renown:2500, cash:25000, desc:"Enrols students for you whenever there's a free room" },
   { id:"impresario",  name:"Impresario",          renown:6000, cash:80000, desc:"Stages recitals whenever possible" },
 ];
 const SURPRISES = [

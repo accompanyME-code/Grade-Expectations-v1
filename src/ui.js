@@ -51,7 +51,7 @@ function renderHud(){
   const full = S.students.length >= capacity();
   const enqN = Math.floor(S.enq);
   $("holdBtn").classList.toggle("full", full);
-  $("enqTxt").textContent = full ? "rooms full" : `${enqN}/${enqMax()} waiting`;
+  $("enqTxt").textContent = full ? "rooms full" : `${enqN} ${enqN===1?"enquiry":"enquiries"} waiting`;
   $("holdRing").setAttribute("stroke-dashoffset", (314.16*(1 - S.enq/enqMax())).toFixed(1));
   $("holdBtn").classList.toggle("pulse", S.stats.enrolled < 3 && !full);
   $("masterBtn").disabled = S.masterCd>0 || !S.students.length;
@@ -329,7 +329,7 @@ function boot(){
   } else {
     enrolFree();
     log("The academy opens. One student, one piano, one council grant, unreasonable optimism.");
-    setTimeout(()=>ticker("Hold Open Day to welcome students in off the street."), 1200);
+    setTimeout(()=>ticker("Hold Enrol to welcome students in off the street."), 1200);
   }
   syncMute(); init3D(); resize(); renderFx(); renderHud();
   requestAnimationFrame(frame);

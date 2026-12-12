@@ -1,7 +1,7 @@
 # Grade Expectations
 
 A music academy idle game. Grow a single home piano studio into a busy campus:
-hold **Open Day** to welcome students, build single-person practice rooms along
+hold **Enrol** to welcome students, build single-person practice rooms along
 corridors (one room per student), keep motivation up, stage recitals,
 and send ready students off on the exam bus.
 

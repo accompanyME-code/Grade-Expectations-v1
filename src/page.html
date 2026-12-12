@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#201A12">
 <title>Grade Expectations — a music academy idle game</title>
-<meta name="claude:search" content="An idle tycoon game where you grow a music school from a single home piano studio into a busy campus. Hold the Open Day button to welcome tiny students in off the street, build practice rooms, and send ready students off on the exam bus. Drawn as a roofless low-poly 3D diorama you can pinch and pan around, where tiny students play violins, guitars, trumpets, saxophones and triangles in their practice rooms, slackers scroll their phones in the courtyard, and a thriving academy visibly fills with people and traffic.">
+<meta name="claude:search" content="An idle tycoon game where you grow a music school from a single home piano studio into a busy campus. Hold the Enrol button to welcome tiny students in off the street, build practice rooms, and send ready students off on the exam bus. Drawn as a roofless low-poly 3D diorama you can pinch and pan around, where tiny students play violins, guitars, trumpets, saxophones and triangles in their practice rooms, slackers scroll their phones in the courtyard, and a thriving academy visibly fills with people and traffic.">
 <style>
 /* ─────────────────────────────────────────────────────────────
    GRADE EXPECTATIONS v3.0 — the campus rebuild
@@ -88,8 +88,8 @@ button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .hold svg{position:absolute;left:-7px;top:-7px;width:108px;height:108px;pointer-events:none}
 .ring-bg{fill:none;stroke:rgba(32,26,18,.22);stroke-width:5}
 .ring{fill:none;stroke:var(--brassL);stroke-width:5;stroke-linecap:round}
-.hold-l{font-family:Charter,Cambria,Georgia,serif;font-weight:700;font-size:15px;line-height:1.02;text-align:center;pointer-events:none}
-.hold-s{font-size:10px;opacity:.85;margin-top:4px;pointer-events:none}
+.hold-l{font-family:Charter,Cambria,Georgia,serif;font-weight:700;font-size:19px;line-height:1.02;text-align:center;pointer-events:none}
+.hold-s{font-size:9.5px;opacity:.85;margin-top:4px;pointer-events:none;text-align:center;max-width:84px;line-height:1.2}
 .hold.pulse{animation:holdPulse 1.4s ease-in-out infinite}
 @keyframes holdPulse{50%{box-shadow:0 6px 18px rgba(80,20,15,.38),0 0 0 9px rgba(217,180,92,.35)}}
 
@@ -210,9 +210,9 @@ details.how p{font-size:12.5px;color:#4C4436;line-height:1.55;padding:2px 2px 8p
   </div>
   <div class="bar">
     <button class="side" id="buildBtn"><span class="ic">▦</span>Build<i class="dot" id="buildDot"></i></button>
-    <button class="hold pulse" id="holdBtn" aria-label="Hold to run an open day and enrol students">
+    <button class="hold pulse" id="holdBtn" aria-label="Hold to enrol students">
       <svg viewBox="0 0 108 108" aria-hidden="true"><circle class="ring-bg" cx="54" cy="54" r="50"/><circle class="ring" id="holdRing" cx="54" cy="54" r="50" transform="rotate(-90 54 54)" stroke-dasharray="314.16" stroke-dashoffset="0"/></svg>
-      <span class="hold-l">Open<br>Day</span>
+      <span class="hold-l">Enrol</span>
       <span class="hold-s mono" id="enqTxt">hold</span>
     </button>
     <button class="side" id="officeBtn"><span class="ic">☰</span>Office<i class="dot" id="officeDot"></i></button>
@@ -245,7 +245,7 @@ details.how p{font-size:12.5px;color:#4C4436;line-height:1.55;padding:2px 2px 8p
   <div class="sheet-body">
     <div class="pane on" id="o-records">
       <details class="how"><summary>How to play</summary>
-        <p><b>Hold Open Day</b> to welcome new students — they walk in off the street and take a seat in a practice room. Students practise on their own; when the <b>exam bus</b> pulls up, send anyone at 100%+ readiness. Results come back with the bus: passes pay fees and renown, and hold past 100% for a shot at a High Distinction.</p>
+        <p><b>Hold Enrol</b> to welcome new students — they walk in off the street and take a seat in a practice room. Students practise on their own; when the <b>exam bus</b> pulls up, send anyone at 100%+ readiness. Results come back with the bus: passes pay fees and renown, and hold past 100% for a shot at a High Distinction.</p>
         <p>Motivation slips over time. Unmotivated students wander out to the courtyard instead of practising — tap one to give them a pep talk. Leave them sulking too long and they walk out the gate for good. Take a student all the way to <b>LMusA</b> and they graduate as an Alumnus.</p>
         <p>Tap the dashed plot to build a practice room. Watch the campus: a busy one is a healthy one.</p>
       </details>
