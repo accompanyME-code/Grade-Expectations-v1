@@ -891,12 +891,13 @@ function viewWorldRect(){
   return { x1: Math.max(x1, -700), x2: Math.min(x2, 1100), y1: Math.max(y1, -300), y2: Math.min(y2, 1300) };
 }
 function resize(){
-  VW = window.innerWidth; VH = window.innerHeight;
+  // Measure the layout viewport, not window.innerWidth: on iPhone innerWidth shrinks
+  // while the page is pinch-zoomed, which used to squash the scene into a corner.
+  const de = document.documentElement;
+  VW = de.clientWidth || window.innerWidth; VH = de.clientHeight || window.innerHeight;
   DPR = Math.min(window.devicePixelRatio||1, 2);
   if (renderer){ renderer.setPixelRatio(DPR); renderer.setSize(VW, VH, false); camera.aspect = VW/VH; }
   ov.width = Math.round(VW*DPR); ov.height = Math.round(VH*DPR);
-  ov.style.width = VW+"px"; ov.style.height = VH+"px";
-  cv.style.width = VW+"px"; cv.style.height = VH+"px";
   const dock = document.getElementById("dock");
   if (dock) document.documentElement.style.setProperty("--dockH", Math.round(dock.getBoundingClientRect().height)+"px");
   fitCamera(true);

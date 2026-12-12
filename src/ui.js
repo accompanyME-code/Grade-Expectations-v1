@@ -365,6 +365,17 @@ document.addEventListener("visibilitychange", ()=>{
 });
 window.addEventListener("pagehide", saveLocal);
 window.addEventListener("resize", resize);
+window.addEventListener("orientationchange", ()=>setTimeout(resize, 250));
+// The game handles its own pinch-zoom on the campus; stop the browser zooming the whole
+// page (iOS Safari ignores user-scalable=no, but honours these).
+for (const ev of ["gesturestart","gesturechange","gestureend"]) document.addEventListener(ev, e=>e.preventDefault(), { passive:false });
+document.addEventListener("touchmove", e=>{ if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive:false });
+let lastTouchEnd = 0;
+document.addEventListener("touchend", e=>{
+  const now = Date.now();
+  if (now - lastTouchEnd < 320 && !e.target.closest(".sheet-body")) e.preventDefault();   // no double-tap zoom
+  lastTouchEnd = now;
+}, { passive:false });
 document.getElementById("recenterBtn").addEventListener("click", ()=>{
   V.userCam = false; document.getElementById("recenterBtn").style.display = "none"; fitCamera();
 });

@@ -19,7 +19,7 @@
   --glass:rgba(32,26,18,.86);
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;background:#BCC4AC;color:var(--ink);
+html,body{height:100%;overflow:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%;background:#BCC4AC;color:var(--ink);
   font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
   overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;background:#A9B996}
@@ -2285,12 +2285,13 @@ function viewWorldRect(){
   return { x1: Math.max(x1, -700), x2: Math.min(x2, 1100), y1: Math.max(y1, -300), y2: Math.min(y2, 1300) };
 }
 function resize(){
-  VW = window.innerWidth; VH = window.innerHeight;
+  // Measure the layout viewport, not window.innerWidth: on iPhone innerWidth shrinks
+  // while the page is pinch-zoomed, which used to squash the scene into a corner.
+  const de = document.documentElement;
+  VW = de.clientWidth || window.innerWidth; VH = de.clientHeight || window.innerHeight;
   DPR = Math.min(window.devicePixelRatio||1, 2);
   if (renderer){ renderer.setPixelRatio(DPR); renderer.setSize(VW, VH, false); camera.aspect = VW/VH; }
   ov.width = Math.round(VW*DPR); ov.height = Math.round(VH*DPR);
-  ov.style.width = VW+"px"; ov.style.height = VH+"px";
-  cv.style.width = VW+"px"; cv.style.height = VH+"px";
   const dock = document.getElementById("dock");
   if (dock) document.documentElement.style.setProperty("--dockH", Math.round(dock.getBoundingClientRect().height)+"px");
   fitCamera(true);
@@ -2898,6 +2899,17 @@ document.addEventListener("visibilitychange", ()=>{
 });
 window.addEventListener("pagehide", saveLocal);
 window.addEventListener("resize", resize);
+window.addEventListener("orientationchange", ()=>setTimeout(resize, 250));
+// The game handles its own pinch-zoom on the campus; stop the browser zooming the whole
+// page (iOS Safari ignores user-scalable=no, but honours these).
+for (const ev of ["gesturestart","gesturechange","gestureend"]) document.addEventListener(ev, e=>e.preventDefault(), { passive:false });
+document.addEventListener("touchmove", e=>{ if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive:false });
+let lastTouchEnd = 0;
+document.addEventListener("touchend", e=>{
+  const now = Date.now();
+  if (now - lastTouchEnd < 320 && !e.target.closest(".sheet-body")) e.preventDefault();   // no double-tap zoom
+  lastTouchEnd = now;
+}, { passive:false });
 document.getElementById("recenterBtn").addEventListener("click", ()=>{
   V.userCam = false; document.getElementById("recenterBtn").style.display = "none"; fitCamera();
 });
