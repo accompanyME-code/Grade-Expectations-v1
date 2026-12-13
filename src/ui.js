@@ -29,8 +29,7 @@ function renderHud(){
   $("rMoney").textContent = fm$(S.money);
   $("rRenown").textContent = fmt(S.renown);
   $("rStu").textContent = `${S.students.length}/${capacity()}`;
-  $("rAlumBox").style.display = (S.alumni||S.legacy) ? "" : "none";
-  $("rAlum").textContent = S.legacy ? `${S.alumni}·${S.legacy}L` : S.alumni;
+  renderRoad();
   $("tierName").textContent = campusLabel();
   const p = seasonPos(), open = windowOpen(), P = CONFIG.SEASON_PERIOD, Wn = CONFIG.SEASON_WINDOW;
   $("season").classList.toggle("open", open);
@@ -66,6 +65,61 @@ function renderHud(){
   $("buildDot").classList.toggle("on", anythingAffordable());
   $("officeDot").classList.toggle("on", canPrestige());
 }
+/* ── the road to LMusA ─────────────────────────────────
+   Every student is a dot on a track from Preliminary to LMusA; the one closest to
+   graduating is gold and named. The pips count graduates towards the next site. */
+const roadDots = [], roadSeen = new Set();
+let roadBuilt = false, roadWasReady = null, roadKey = "";
+function journey(s){ return Math.min(1, (s.grade + Math.min(1, readiness(s)))/CONFIG.GRADES.length); }
+function renderRoad(){
+  const track = $("roadTrack"), G = CONFIG.GRADES.length, need = CONFIG.PRESTIGE_MIN_ALUMNI;
+  if (!roadBuilt){
+    roadBuilt = true;
+    let h = '<div class="line"></div>';
+    for (let i=1;i<G;i++) h += `<div class="tk${i>=G-2?" big":""}" style="left:${(100*i/G).toFixed(2)}%"></div>`;
+    track.innerHTML = h + '<span class="goal">🎓</span>';
+  }
+  // dots: at most 90, the leaders always among them
+  const list = S.students.map(s=>({ s, j:journey(s) })).sort((a,b)=>b.j-a.j);
+  const shown = list.length > 90 ? list.slice(0, 30).concat(list.slice(30).filter((_,i,a)=>i % Math.ceil(a.length/60) === 0)) : list;
+  while (roadDots.length < shown.length){ const d = document.createElement("i"); d.className = "dot"; track.appendChild(d); roadDots.push(d); }
+  roadDots.forEach((d,i)=>{
+    const e = shown[i];
+    if (!e){ d.style.display = "none"; return; }
+    d.style.display = ""; d.style.left = (100*e.j).toFixed(2)+"%";
+    d.classList.toggle("lead", i===0);
+  });
+  // a line in the ticker the first time anyone reaches the LMusA year
+  for (const {s} of list){
+    if (s.grade < G-1) break;
+    if (!roadSeen.has(s.id)){ roadSeen.add(s.id); if (roadWasReady !== null) ticker(`🎓 ${s.name} has reached the LMusA year. Graduation is in sight.`); }
+  }
+  const ready = canPrestige(), nx = nextEraIndex(), fresh = nx === (S.era||0);
+  const dest = fresh ? "re-found the school" : `move to the ${ERAS[nx].label}`;
+  const a = S.alumni;
+  if (roadWasReady === false && ready) ticker(`🎓 ${need} graduates! You can now ${dest}. Tap the gold ribbon.`);
+  roadWasReady = ready;
+  const lead = list[0];
+  let leadTxt = "";
+  if (lead){
+    const r = Math.min(1, readiness(lead.s));
+    const g = CONFIG.GRADES[lead.s.grade].replace("Preliminary", "Prelim");
+    leadTxt = `<span>Closest:</span><em>${esc(lead.s.name)}</em><span>· ${r >= 1 ? "ready for " + g : g + " " + Math.floor(100*r) + "%"}</span>`;
+  }
+  let title;
+  if (ready) title = `🎓 ${a} graduates: tap to ${dest}`;
+  else {
+    let pips = ""; for (let i=0;i<need;i++) pips += `<i class="${i<a?"on":""}"></i>`;
+    title = `<span class="pips">${pips}</span> grads → ${fresh ? "re-found" : ERAS[nx].label}`;
+  }
+  const key = title + "|" + leadTxt;
+  if (key !== roadKey){ roadKey = key; $("roadT").innerHTML = title; $("roadLead").innerHTML = ready ? `+${a} legacy` : leadTxt; }
+  $("road").classList.toggle("ready", ready);
+}
+$("road").onclick = ()=>{
+  showSheet("officeSheet");
+  const t = document.querySelector('[data-pane="o-legacy"]'); if (t) t.click();
+};
 function anythingAffordable(){
   if (S.rooms < maxRooms() && S.money >= roomCost()) return true;
   if (S.money >= teacherCost() && S.students.length > supervises()) return true;
@@ -421,7 +475,15 @@ function boot(){
   requestAnimationFrame(frame);
 }
 let lastT = performance.now(), acc = 0, uiAcc = 0, saveAcc = 0, hiddenAt = null;
+// one bad frame must never stop the loop: an uncaught error here used to freeze the
+// scene (no more pans or zooms) while the menus, which run on their own, carried on
+let frameErrs = 0;
 function frame(now){
+  requestAnimationFrame(frame);
+  try { frameBody(now); }
+  catch(e){ if (frameErrs++ < 5) console.error("frame:", e); }
+}
+function frameBody(now){
   let dt = (now - lastT)/1000; lastT = now;
   dt = Math.min(dt, 0.25);
   V.t += dt;
@@ -436,7 +498,6 @@ function frame(now){
   if (uiAcc > 0.2){ uiAcc = 0; renderHud(); if (openSheet) { if (openSheet !== "buildSheet") sheetDirty = true; renderSheets(); } }
   saveAcc += dt;
   if (saveAcc > CONFIG.AUTOSAVE_S){ saveAcc = 0; saveLocal(); }
-  requestAnimationFrame(frame);
 }
 // refresh shop affordability without rebuilding rows every frame
 setInterval(()=>{ if (openSheet === "buildSheet") { sheetDirty = true; renderSheets(); } }, 700);

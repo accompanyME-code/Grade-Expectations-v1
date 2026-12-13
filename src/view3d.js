@@ -11,6 +11,9 @@ const ov = document.getElementById("overlay");
 const octx = ov.getContext("2d");
 let renderer = null, scene, camera, sun, campusGroup = null, nextPlot = null, roomGlow = [], pendulum = null, gateSign = null;
 let DPR = 1, VW = 0, VH = 0;
+// phones and tablets: lighter far scenery
+const LITE = (window.matchMedia && matchMedia("(pointer:coarse)").matches) || (navigator.deviceMemory||8) <= 4;
+const LITE2 = (()=>{ try { return sessionStorage.getItem("ge.lite") === "2"; } catch(e){ return false; } })();
 const FLOOR_Y = 0.45;
 
 /* ── palette ── */
@@ -72,22 +75,37 @@ function M(x,y,z, sx=1,sy=1,sz=1, ry=0, rx=0, rz=0){
   _be.set(rx, ry, rz, "YXZ"); _bq.setFromEuler(_be); _bp.set(x,y,z); _bs.set(sx,sy,sz);
   return new T.Matrix4().compose(_bp, _bq, _bs);
 }
+// static scenery merged into one vertex-coloured mesh. Typed arrays that grow by
+// doubling keep the build's peak memory low (plain JS number arrays cost 2-3x more,
+// and a phone that runs out of WebGL memory freezes the scene while the menus carry on).
 class Batch {
-  constructor(){ this.p = []; this.n = []; this.c = []; }
+  constructor(){ this.n9 = 0; this.buf = new Float32Array(9*1024); }
+  get p(){ return { length: this.n9/3 }; }            // vertex count ×3, as the old arrays reported
   add(geom, m, hex){
     const g = flatNI(geom), P = g.attributes.position, N = g.attributes.normal, c = col(hex);
     const nm = new T.Matrix3().getNormalMatrix(m), v = new T.Vector3();
-    for (let i=0;i<P.count;i++){
-      v.fromBufferAttribute(P, i).applyMatrix4(m); this.p.push(v.x, v.y, v.z);
-      v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z);
-      this.c.push(c.r, c.g, c.b);
+    if (this.n9 + P.count*9 > this.buf.length){
+      let L = this.buf.length*2; while (L < this.n9 + P.count*9) L *= 2;
+      const nb = new Float32Array(L); nb.set(this.buf.subarray(0, this.n9)); this.buf = nb;
     }
+    const a = this.buf; let k = this.n9;
+    for (let i=0;i<P.count;i++){
+      v.fromBufferAttribute(P, i).applyMatrix4(m); a[k]=v.x; a[k+1]=v.y; a[k+2]=v.z;
+      v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); a[k+3]=v.x; a[k+4]=v.y; a[k+5]=v.z;
+      a[k+6]=c.r; a[k+7]=c.g; a[k+8]=c.b; k += 9;
+    }
+    this.n9 = k;
   }
   geometry(){
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(this.p, 3));
-    g.setAttribute("normal", new T.Float32BufferAttribute(this.n, 3));
-    g.setAttribute("color", new T.Float32BufferAttribute(this.c, 3));
+    // one interleaved buffer (position, normal, colour), sized exactly
+    const g = new T.BufferGeometry(), ib = new T.InterleavedBuffer(this.buf.slice(0, this.n9), 9);
+    this.buf = new Float32Array(9);  this.n9 = 0;
+    g.setAttribute("position", new T.InterleavedBufferAttribute(ib, 3, 0));
+    g.setAttribute("normal", new T.InterleavedBufferAttribute(ib, 3, 3));
+    g.setAttribute("color", new T.InterleavedBufferAttribute(ib, 3, 6));
+    g.computeBoundingSphere(); g.computeBoundingBox();
+    // once it is on the GPU the CPU copy is dead weight: drop it (a lost context rebuilds the world)
+    ib.onUpload(function(){ this.array = new Float32Array(this.array.length > 0 ? 9 : 0); });
     return g;
   }
   mesh(cast=true, receive=true){
@@ -904,10 +922,38 @@ function facing(o, tx, ty){
 }
 
 /* ── renderer setup ── */
+// A phone can take the WebGL context away (memory pressure, a long time in the
+// background). The picture then freezes while the menus still work. Save, and when the
+// context comes back reload the page: the scenery's CPU copies were freed after upload,
+// so a clean start is the reliable way back. Two losses in a minute steps down to the
+// lightest scenery for the rest of the visit.
+function watchContext(){
+  let note = null, lostAt = 0;
+  const show = (txt, tap)=>{
+    if (!note){ note = document.createElement("button"); note.id = "glNote"; document.body.appendChild(note);
+      note.addEventListener("click", ()=>{ if (note.dataset.tap){ try { saveLocal(); } catch(e){} location.reload(); } }); }
+    note.textContent = txt; note.dataset.tap = tap ? "1" : ""; note.style.display = "";
+  };
+  const reload = ()=>{
+    const n = JSON.parse(sessionStorage.getItem("ge.glLost") || "[]").filter(t=>Date.now()-t < 60000);
+    n.push(Date.now()); sessionStorage.setItem("ge.glLost", JSON.stringify(n));
+    if (n.length >= 2) sessionStorage.setItem("ge.lite", "2");
+    try { saveLocal(); } catch(e){}
+    location.reload();
+  };
+  cv.addEventListener("webglcontextlost", e=>{
+    e.preventDefault(); lostAt = Date.now();
+    try { saveLocal(); } catch(err){}
+    show("Restoring the view…", false);
+    setTimeout(()=>{ if (lostAt) show("The view paused to save memory. Tap to restore it.", true); }, 3000);
+  }, false);
+  cv.addEventListener("webglcontextrestored", ()=>{ lostAt = 0; reload(); }, false);
+}
 function init3D(){
   try {
     renderer = new T.WebGLRenderer({ canvas:cv, antialias:true, powerPreference:"high-performance" });
   } catch(e){ renderer = null; return false; }
+  watchContext();
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   scene = new T.Scene();
@@ -1087,7 +1133,7 @@ function resize(){
   // while the page is pinch-zoomed, which used to squash the scene into a corner.
   const de = document.documentElement;
   VW = de.clientWidth || window.innerWidth; VH = de.clientHeight || window.innerHeight;
-  DPR = Math.min(window.devicePixelRatio||1, 2);
+  DPR = Math.min(window.devicePixelRatio||1, LITE2 ? 1.5 : 2);
   if (renderer){ renderer.setPixelRatio(DPR); renderer.setSize(VW, VH, false); camera.aspect = VW/VH; }
   ov.width = Math.round(VW*DPR); ov.height = Math.round(VH*DPR);
   const dock = document.getElementById("dock");

@@ -174,11 +174,32 @@ function blockRow(b, x1, x2, z, d, facing, rnd, mans, lod, alongX){
     t += w;
   }
 }
+// the far town: each terrace as a few long masses, not house by house (fogged at that range)
+function blockMass(b, x1, x2, z, d, facing, rnd, mans, alongX){
+  const [fx,fz] = facing;
+  for (let t = x1; t < x2 - 6; ){
+    let w = 28 + rnd()*20; if (t + w > x2 - 6) w = x2 - t;
+    const h = mans ? 19 + rnd()*5 : 10 + rnd()*8, c = t + w/2;
+    const x = alongX ? c : z, zz = alongX ? z : c, sx = alongX ? w : d, sz = alongX ? d : w;
+    bx(b, x, 0, zz, sx, h, sz, pick2(rnd, TH.facades));
+    bx(b, x + fx*(sx/2+0.05), 2.4, zz + fz*(sz/2+0.05), alongX?w-1.6:0.2, h-4.4, alongX?0.2:w-1.6, "#8A8074");
+    const roof = pick2(rnd, TH.roofs);
+    if (mans) bx(b, x, h, zz, sx-1.2, 5, sz-1.2, roof);
+    else pitchedRoof(b, { x:x-sx/2, y:zz-sz/2, w:sx, h:sz }, h, 4.5, roof, roof, 0.6);
+    t += w;
+  }
+}
 function cityBlock(b, blk, rnd, lod){
   const { x1, x2, z1, z2 } = blk, mans = TH.id === "grand", d = mans ? 20 : 16;
   const lm = landmarkAt(blk);
   bx(b, (x1+x2)/2, 0, (z1+z2)/2, x2-x1, 0.3, z2-z1, lm === "park" ? "#9DAE84" : lm ? "#B5AD96" : "#A3A787");
   if (lm) return landmark(b, lm, blk, rnd);
+  if (lod === "mass"){
+    blockMass(b, x1, x2, z2-d/2, d, [0,1], rnd, mans, true);
+    blockMass(b, x1, x2, z1+d/2, d, [0,-1], rnd, mans, true);
+    if (z2-z1 > 2*d+6){ blockMass(b, z1+d, z2-d, x1+d/2, d, [-1,0], rnd, mans, false); blockMass(b, z1+d, z2-d, x2-d/2, d, [1,0], rnd, mans, false); }
+    return;
+  }
   blockRow(b, x1, x2, z2-d/2, d, [0,1], rnd, mans, lod, true);           // south side, facing the street below
   blockRow(b, x1, x2, z1+d/2, d, [0,-1], rnd, mans, lod, true);          // north side
   if (z2-z1 > 2*d+6){
@@ -292,7 +313,10 @@ function buildTown(group){
   for (const blk of townBlocks()){
     const cx = (blk.x1+blk.x2)/2, cz = (blk.z1+blk.z2)/2;
     const gap = Math.max(cx < 0 ? -cx : cx > 400 ? cx-400 : 0, cz < 100 ? 100-cz : cz > 600 ? cz-600 : 0);
-    cityBlock(gap > 150 ? atFar(cx, cz) : at(cx, cz), blk, rnd, gap > 150);
+    // phones get the cheap far town sooner: their WebGL memory is small, and a lost
+    // context freezes the scene while the menus carry on
+    if (LITE2 && gap > 420) continue;
+    cityBlock(gap > 150 ? atFar(cx, cz) : at(cx, cz), blk, rnd, gap > (LITE ? 200 : 330) ? "mass" : gap > 150);
   }
   // only the nearby town casts shadows (the sun's shadow box never reaches further)
   for (const fb of chunks.values()){ const m = fb.mesh(true, true); m.geometry.computeBoundingSphere(); group.add(m); }

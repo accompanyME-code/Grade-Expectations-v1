@@ -29,6 +29,16 @@ most gifted becomes a legend with a bronze statue and the recital hall named
 after them. Each campus left behind is kept as a postcard (a snapshot stored in
 the browser).
 
+The ribbon under the exam bar is the road to LMusA: every student is a dot on a
+track from Preliminary to LMusA, the closest is named in gold, and pips count the
+graduates still needed before the school can move. It glows when you can, and
+tapping it opens Office → Legacy.
+
+On phones the far town is drawn as simple terrace masses, and the scenery's
+vertex data is freed from memory once it is on the GPU. If the browser drops
+the WebGL context anyway, the game saves and reloads the view (stepping down to
+lighter scenery if that happens twice in a minute).
+
 Play it by opening `index.html` in any browser. It is one self-contained file
 with no external assets (Three.js is inlined), so it runs unchanged on GitHub Pages.
 
