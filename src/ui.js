@@ -35,11 +35,11 @@ function renderHud(){
   const p = seasonPos(), open = windowOpen(), P = CONFIG.SEASON_PERIOD, Wn = CONFIG.SEASON_WINDOW;
   $("season").classList.toggle("open", open);
   if (S.bus.phase === "away"){
-    $("seasonT").textContent = "Bus at the exam centre";
+    $("seasonT").textContent = `${vehicle()[0].toUpperCase()+vehicle().slice(1)} at the exam centre`;
     $("seasonC").textContent = `back in ${Math.ceil(S.bus.t)}s`;
     $("seasonBar").style.width = (100*(1-S.bus.t/CONFIG.BUS_TRIP))+"%";
   } else if (open){
-    $("seasonT").textContent = "Exam bus boarding";
+    $("seasonT").textContent = `Exam ${vehicle()} boarding`;
     $("seasonC").textContent = `leaves in ${Math.ceil(P-p)}s`;
     $("seasonBar").style.width = (100*(P-p)/Wn)+"%";
   } else {
@@ -62,12 +62,12 @@ function renderHud(){
   $("recitalBtn").textContent = S.recitalCd>0 ? `Recital ${Math.ceil(S.recitalCd)}s` : `Recital ${fm$(rc)}`;
   const rdy = open ? readyCount() : 0;
   $("sendBtn").style.display = rdy ? "" : "none";
-  $("sendBtn").textContent = `🚌 Send ${rdy} ready to exams`;
+  $("sendBtn").textContent = `${vehicle()==="bus" ? "🚌" : "🐎"} Send ${rdy} ready to exams`;
   $("buildDot").classList.toggle("on", anythingAffordable());
   $("officeDot").classList.toggle("on", canPrestige());
 }
 function anythingAffordable(){
-  if (S.rooms < MAX_ROOMS && S.money >= roomCost()) return true;
+  if (S.rooms < maxRooms() && S.money >= roomCost()) return true;
   if (S.money >= teacherCost() && S.students.length > supervises()) return true;
   for (const f of FACILITIES) if (S.b[f.id] < f.max && S.money >= fCost(f)) return true;
   for (const x of RESEARCH) if (S.r[x.id] < x.max && S.money >= rCost(x)) return true;
@@ -107,15 +107,15 @@ function renderSheets(force=false){
   if (openSheet === "buildSheet"){
     const camp = $("b-campus"); camp.innerHTML = "";
     const c1 = document.createElement("div"); c1.className = "card";
-    const maxed = S.rooms >= MAX_ROOMS;
-    c1.appendChild(shopRow("Practice Room", `· ${S.rooms}/${MAX_ROOMS}`, `A practice room for one more student. Appears on the next dashed plot.`, maxed?"Full":fm$(roomCost()), maxed || S.money<roomCost(), maxed, buyRoom));
+    const maxed = S.rooms >= maxRooms();
+    c1.appendChild(shopRow("Practice Room", `· ${S.rooms}/${Math.max(S.rooms, maxRooms())}`, `A practice room for one more student. Appears on the next dashed plot.`, maxed?"Full":fm$(roomCost()), maxed || S.money<roomCost(), maxed, buyRoom));
     const cov = Math.min(S.students.length, supervises());
     c1.appendChild(shopRow("Hire Teacher", `· ${S.teachers} on staff`, `Supervises ${CONFIG.TEACHER_COVERS} students (now ${cov}/${S.students.length} supervised). Salary ${fm$(salaryTotal()+CONFIG.TEACHER_SALARY*Math.pow(CONFIG.TEACHER_SALARY_G,S.teachers))}/s after hire.`, fm$(teacherCost()), S.money<teacherCost(), false, hireTeacher));
     camp.innerHTML = '<div class="sect">Rooms &amp; staff</div>'; camp.appendChild(c1);
     const c2 = document.createElement("div"); c2.className = "card";
     for (const f of FACILITIES){
       const n = S.b[f.id], done = n >= f.max;
-      c2.appendChild(shopRow(f.name, n ? (f.max===1?"· built":`· ${n}/${f.max}`) : "", f.desc, done?"Done":fm$(fCost(f)), done || S.money<fCost(f), done, ()=>buyFacility(f), f.max>1?lvBar(n,f.max):""));
+      c2.appendChild(shopRow(fName(f), n ? (f.max===1?"· built":`· ${n}/${f.max}`) : "", fDesc(f), done?"Done":fm$(fCost(f)), done || S.money<fCost(f), done, ()=>buyFacility(f), f.max>1?lvBar(n,f.max):""));
     }
     const h = document.createElement("div"); h.className = "sect"; h.textContent = "Facilities";
     camp.appendChild(h); camp.appendChild(c2);
@@ -142,7 +142,7 @@ function renderSheets(force=false){
       [S.students.length, "students"], [`${S.teachers}`, "teachers"],
       [st.passes,"exam passes"],[st.hds,"high distinctions"],[st.fails,"not yets"],[st.dropouts,"dropouts"],
       [st.recitals,"recitals"],[fm$(st.earned),"lifetime exam fees"],
-      [(net>=0?"+":"")+fm$(net)+"/s","cash flow"],[st.campuses,"campuses founded"],
+      [(net>=0?"+":"")+fm$(net)+"/s","cash flow"],[st.campuses,"moves"],
     ].map(([v,l])=>`<div class="stat"><b class="mono">${v}</b><span>${l}</span></div>`).join("");
     if (logDirty){
       $("logBox").innerHTML = LOG.map(l=>{
@@ -151,20 +151,101 @@ function renderSheets(force=false){
       }).join("");
       logDirty = false;
     }
-    $("legacyBig").textContent = S.legacy;
-    const ok = canPrestige();
-    $("prestigeName").textContent = `Found Campus ${S.stats.campuses+2}`;
-    $("prestigeInfo").textContent = ok ? `Gain +${S.alumni} Legacy (one per alumnus this campus)` : `Needs ${CONFIG.PRESTIGE_MIN_ALUMNI} alumni — you have ${S.alumni}`;
-    $("prestigeBtn").disabled = !ok;
-    if (!prestigeArmed) $("prestigeBtn").textContent = "Found";
-    $("gradBoard").innerHTML = S.grads.length
-      ? S.grads.map(x=>`<div class="grad-row"><span class="serif">${instrumentIcon(x.instrument||"violin",14)} <b>${x.name}</b>, LMusA</span><span style="color:var(--brass)">${talentNotes(x.talent)}</span></div>`).join("")
-      : `<p class="note">No graduates yet. The brass plaque awaits its first name.</p>`;
+    renderLegacy();
     $("saveNote").textContent = storageOK
       ? "The game saves itself in this browser every few seconds. Use a save code to move your academy to another device."
       : "This browser isn't letting the game save automatically. Copy your save code somewhere safe, and paste it back to resume.";
   }
   if (openSheet === "stuSheet") renderStudent();
+}
+
+/* ── legacy: the next site, postcards of old ones, the alumni and their teachers ── */
+const CARD_KEY = "gradeExpectations.postcards";
+function loadCards(){ try { return JSON.parse(localStorage.getItem(CARD_KEY) || "{}"); } catch(e){ return {}; } }
+function takePostcard(id){
+  // a snapshot of the whole campus, framed from the usual angle, kept as a small JPEG
+  try {
+    if (!renderer) return null;
+    const keep = Object.assign({}, V.cam), keepUser = V.userCam;
+    V.userCam = false; fitCamera(true);
+    renderer.render(scene, camera);
+    const w = 360, h = 240, c = document.createElement("canvas"); c.width = w; c.height = h;
+    const g = c.getContext("2d"), sw = cv.width, sh = cv.height, k = Math.max(w/sw, h/sh);
+    g.drawImage(cv, (w - sw*k)/2, (h - sh*k)/2, sw*k, sh*k);
+    const url = c.toDataURL("image/jpeg", 0.72);
+    Object.assign(V.cam, keep); V.userCam = keepUser; applyCamera();
+    const all = loadCards(); all[id] = url;
+    try { localStorage.setItem(CARD_KEY, JSON.stringify(all)); } catch(e){}
+    return id;
+  } catch(e){ return null; }
+}
+const esc = t => String(t).replace(/[&<>"]/g, c=>({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+function lineageText(name){
+  // "pupil of Ivy Forte, a pupil of Clara Rubato (1830s)"
+  const chain = lineage(name).slice(1);
+  if (!chain.length) return "";
+  const last = S.book.find(x=>x.name===chain[chain.length-1]);
+  return "pupil of " + chain.map(esc).join(", a pupil of ") + (last ? ` (${ERAS[last.era||0].label})` : "");
+}
+function renderLegacy(){
+  const ok = canPrestige(), p = prestigePreview(), cur = S.era||0, nx = p.next, N = ERAS[nx], fresh = nx === cur;
+  // the next site
+  $("nextEra").innerHTML = `
+    <div class="era-tease ${fresh?"same":""}">
+      <div class="era-year serif">${N.year || "?"}</div>
+      <div><div class="era-name serif">${fresh ? "A fresh site for " + esc(N.name) : esc(N.name)}</div>
+      <div class="era-blurb">${fresh ? "The next era is still being built. You can start this one again on a bigger plot, with everything you've earned." : esc(N.blurb)}</div></div>
+    </div>
+    <ul class="era-take">
+      <li><b>+${p.gain} Legacy</b>: each one adds 10% to all practice and exam fees, for good.</li>
+      ${p.mentors.length ? `<li><b>${p.mentors.map(m=>esc(m.name)).join(", ")}</b> ${p.mentors.length>1?"return":"returns"} as star teachers.</li>` : `<li>Your graduates come back as star teachers.</li>`}
+      ${p.legend ? `<li><b>${esc(p.legend.name)}</b> becomes a legend: a bronze statue at the gate, and the recital hall takes their name.</li>` : `<li>Your most gifted graduate becomes a legend, with a statue at the gate.</li>`}
+      <li>This campus is kept as a postcard.</li>
+    </ul>`;
+  $("prestigeName").textContent = fresh ? "Start again on a fresh site" : `Move to ${N.label}`;
+  $("prestigeInfo").textContent = ok ? `You leave behind the students, the money and the buildings.` : `Graduate ${CONFIG.PRESTIGE_MIN_ALUMNI} students to LMusA first (you have ${S.alumni}).`;
+  $("prestigeBtn").disabled = !ok;
+  if (!prestigeArmed) $("prestigeBtn").textContent = fresh ? "Re-found" : "Move";
+  $("legacyBig").textContent = S.legacy;
+  // postcards: every campus so far, then the eras still to come
+  const imgs = loadCards();
+  const done = S.cards.slice().reverse().map(c=>{
+    const E = ERAS[c.era||0], img = c.img && imgs[c.img];
+    return `<figure class="pc">${img ? `<img src="${img}" alt="">` : `<div class="pc-blank serif">${E.label}</div>`}
+      <span class="pc-stamp">${E.label}</span>
+      <figcaption><i class="serif">Greetings from ${esc(E.name)}</i><small>${c.peak} students · ${c.alumni} graduates${c.legend ? " · " + esc(c.legend) : ""}</small></figcaption></figure>`;
+  });
+  const here = `<figure class="pc now"><div class="pc-blank serif">You are here</div><span class="pc-stamp">${ERAS[cur].label}</span>
+      <figcaption><i class="serif">${esc(ERAS[cur].name)}</i><small>${S.students.length} students · ${S.alumni} graduates so far</small></figcaption></figure>`;
+  const ahead = ERAS.map((E,i)=>i>cur ? `<figure class="pc locked"><div class="pc-blank serif">${E.built ? "?" : "Coming soon"}</div><span class="pc-stamp">${E.label}</span>
+      <figcaption><i class="serif">${esc(E.name)}</i><small>${esc(E.place)}</small></figcaption></figure>` : "").join("");
+  $("cardGrid").innerHTML = done.join("") + here + ahead;
+  // the school's people: legends, star teachers, graduates with their teachers
+  $("legendList").innerHTML = S.legends.length
+    ? S.legends.map(l=>`<div class="grad-row"><span class="serif">${instrumentIcon(l.instrument||"violin",14)} <b>${esc(l.name)}</b></span><span class="dim">${ERAS[l.era||0].label} legend</span></div>`).join("")
+    : `<p class="note">No legends yet. When you move, your most gifted graduate gets a statue.</p>`;
+  $("mentorList").innerHTML = S.mentors.length
+    ? S.mentors.map(m=>{ const n = S.students.filter(s=>s.mentor===m.name).length;
+        return `<div class="grad-row"><span class="serif">${instrumentIcon(m.instrument||"violin",14)} <b>${esc(m.name)}</b></span><span class="dim">${n} pupil${n===1?"":"s"}</span></div>`; }).join("")
+    : `<p class="note">Star teachers arrive when you move: your graduates, back to teach the next generation.</p>`;
+  $("gradBoard").innerHTML = S.grads.length
+    ? S.grads.map(x=>{ const lt = x.teacher ? lineageText(x.name) : "";
+        return `<div class="grad-row col"><span class="serif">${instrumentIcon(x.instrument||"violin",14)} <b>${esc(x.name)}</b>, LMusA <span class="dim">· ${ERAS[x.era||0].label}</span></span>${lt ? `<span class="tree">${lt}</span>` : ""}</div>`; }).join("")
+    : `<p class="note">No graduates yet. The brass plaque awaits its first name.</p>`;
+}
+// the moment you arrive somewhere new
+function showEraCard(d){
+  const E = ERAS[d.to], fresh = d.to === d.from;
+  $("eraCard").innerHTML = `<div class="ec-inner">
+    <div class="ec-year serif">${E.year || "?"}</div>
+    <div class="ec-name serif">${fresh ? "A fresh site" : esc(E.name)}</div>
+    <p class="ec-place">${fresh ? esc(E.name) + ", on a bigger plot." : "The school moves to " + esc(E.place) + ". " + esc(E.blurb)}</p>
+    ${d.legend ? `<p class="ec-line"><b>${esc(d.legend.name)}</b> is cast in bronze at the gate. Recitals now play in <b>${esc(hallName())}</b>.</p>` : ""}
+    ${d.mentors.length ? `<p class="ec-line">Back to teach: <b>${d.mentors.map(m=>esc(m.name)).join(", ")}</b>.</p>` : ""}
+    <p class="ec-line">+${d.gain} Legacy · everything now earns ${Math.round(100*CONFIG.LEGACY_MULT*S.legacy)}% more</p>
+    <button class="btn brass" id="ecGo">Open the doors</button></div>`;
+  $("eraCard").classList.add("on");
+  $("ecGo").onclick = ()=>{ $("eraCard").classList.remove("on"); };
 }
 
 /* ── student card ── */
@@ -201,8 +282,9 @@ function renderStudent(){
   $("stuMot").querySelector("i").style.width = s.mot+"%";
   $("stuMot").classList.toggle("low", s.mot<60 && s.mot>=CONFIG.MOT_LOW);
   $("stuMot").classList.toggle("crit", s.mot<CONFIG.MOT_LOW);
+  $("stuMentor").textContent = s.mentor ? `Taught by ★ ${s.mentor}` : "";
   $("stuStatus").textContent =
-    s.onBus ? (S.bus.phase==="away" ? "Sitting the exam. Fingers crossed." : "On the exam bus.") :
+    s.onBus ? (S.bus.phase==="away" ? "Sitting the exam. Fingers crossed." : `On the exam ${vehicle()}.`) :
     s.zeroT > 0 ? "Threatening to quit. A pep talk, quickly." :
     s.slack ? (s.mot < CONFIG.MOT_LOW ? "Sulking in the courtyard." : "Wandering the courtyard instead of practising.") :
     rd >= 1 ? `Ready for ${CONFIG.GRADES[s.grade]}. Banking extra for a High Distinction.` :
@@ -211,7 +293,7 @@ function renderStudent(){
   $("stuPep").textContent = s.pepCd>0 ? `Pep talk (${Math.ceil(s.pepCd)}s)` : "Pep talk";
   const can = canEnter(s);
   $("stuEnter").disabled = !can;
-  $("stuEnter").textContent = s.onBus ? "On the bus ✓" : !windowOpen() ? "Bus not here" : rd>=1 ? "Enter exam" : rd>=CONFIG.EXAM_MIN_READY ? "Enter early" : "Not ready";
+  $("stuEnter").textContent = s.onBus ? "On the bus ✓" : !windowOpen() ? `${vehicle()[0].toUpperCase()+vehicle().slice(1)} not here` : rd>=1 ? "Enter exam" : rd>=CONFIG.EXAM_MIN_READY ? "Enter early" : "Not ready";
 }
 $("stuPep").onclick = ()=>{ const s = S.students.find(x=>x.id===stuOpen); if (s) pep(s); renderStudent(); };
 $("stuEnter").onclick = ()=>{ const s = S.students.find(x=>x.id===stuOpen); if (s && enterExam(s)) sndClick(); renderStudent(); };
@@ -228,7 +310,11 @@ let prestigeArmed = false;
 $("prestigeBtn").onclick = ()=>{
   if (!canPrestige()) return;
   if (!prestigeArmed){ prestigeArmed = true; $("prestigeBtn").textContent = "Sure?"; setTimeout(()=>{ prestigeArmed = false; sheetDirty = true; }, 3000); return; }
-  prestigeArmed = false; prestige(); showSheet(null); saveLocal();
+  prestigeArmed = false;
+  const snap = takePostcard(S.stats.campuses+1);
+  showSheet(null);
+  prestige(snap);
+  saveLocal();
 };
 $("exportBtn").onclick = ()=>{
   $("saveBox").value = encodeSave(); $("saveBox").select();
@@ -302,7 +388,7 @@ function sceneTap(cx, cy){
     }
   }
   // the next plot (its outline, or its floating label)
-  if (S.rooms < MAX_ROOMS){
+  if (S.rooms < maxRooms()){
     const sl = ROOM_SLOTS[S.rooms];
     const [lx,ly] = toScreen(sl.x+sl.w/2, sl.y+sl.h/2+4, 9.5);
     const onLabel = Math.abs(lx-cx) < 50 && cy > ly-34 && cy < ly+8;
@@ -382,7 +468,7 @@ document.getElementById("recenterBtn").addEventListener("click", ()=>{
 
 /* ── test/simulation hook ── */
 window.__GE = { get S(){ return S; }, set S(v){ S = v; }, tick, newGame, enrol, buyRoom, hireTeacher, buyFacility, buyResearch, buyAuto,
-  sendReady, masterclass, recital, pep, prestige, canPrestige, readiness, capacity, roomCost, teacherCost, fCost, rCost,
+  sendReady, masterclass, recital, pep, prestige, canPrestige, prestigePreview, maxRooms, ERAS, readiness, capacity, roomCost, teacherCost, fCost, rCost,
   supervises, coverage, netIncome, windowOpen, FACILITIES, RESEARCH, AUTOMATIONS, CONFIG, MAX_ROOMS, enrolFree,
   setEmit: f=>{ emit = f; } };
 

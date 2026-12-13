@@ -34,6 +34,39 @@ const CONFIG = {
 };
 const TIERS = ["Home Piano Studio","Suburban Music School","City Academy","State Conservatorium","National Institute of Music"];
 
+/* ── eras: each prestige moves the school to a bigger site, a few decades on ──
+   built:false eras are announced but not yet playable; prestiging from the last
+   built era re-founds it on a fresh site instead. */
+const ERAS = [
+  { id:"salon", year:1830, label:"1830s", name:"The Salon Conservatoire", place:"a townhouse on a cobbled square",
+    blurb:"Candlelit garrets, a fortepiano in the salon and carriages at the door. Where it all begins.",
+    built:true, rooms:109, tiers:["Parlour Studio","Music Salon","Townhouse Conservatoire","Royal Conservatoire","Conservatoire of the Realm"], tierRooms:[1,10,30,60,100],
+    instruments:["piano","violin","cello","harp","voice","guitar","trumpet","triangle"], vehicle:"coach" },
+  { id:"grand", year:1890, label:"1890s", name:"The Grand Conservatoire", place:"a palace on a gas-lit boulevard",
+    blurb:"Gilded concert hall, cloistered practice rooms and a horse-drawn omnibus to the exams. The saxophone arrives.",
+    built:true, rooms:285, tiers:["Music Rooms","Academy of Music","Grand Conservatoire","Imperial Conservatoire","Conservatoire of Europe"], tierRooms:[1,10,40,110,200],
+    instruments:["piano","violin","cello","harp","voice","guitar","trumpet","saxophone","triangle"], vehicle:"omnibus" },
+  { id:"deco", year:1930, label:"1930s", name:"The Art Deco Academy", place:"the New World",
+    blurb:"Stepped towers, sweeping curves and a radio studio. Recitals go out on the wireless.", built:false },
+  { id:"concrete", year:1970, label:"1970s", name:"The Concrete Arts Centre", place:"a brutalist campus",
+    blurb:"Practice rooms stacked in a tower block, students riding the lifts. Electric guitars and drum kits.", built:false },
+  { id:"harbour", year:2020, label:"2020s", name:"The Waterfront Campus", place:"the harbour",
+    blurb:"A glass practice tower and a concert hall on the water.", built:false },
+  { id:"cloud", year:null, label:"Beyond", name:"The Floating Conservatory", place:"the clouds",
+    blurb:"Practice pods drifting on little islands, linked by walkways of light.", built:false },
+];
+function era(){ return ERAS[S ? (S.era||0) : 0]; }
+function maxRooms(){ return Math.min(MAX_ROOMS, era().rooms || MAX_ROOMS); }
+function vehicle(){ return era().vehicle || "bus"; }
+function nextEraIndex(){ const n = (S.era||0)+1; return n < ERAS.length && ERAS[n].built ? n : S.era||0; }
+// display names for facilities, where an era calls them something else
+const ERA_NAMES = {
+  salon: { piano:["Concert Fortepiano","All practice ×1.15"], cafe:["Coffee House","Motivation decay −15%. Strong, black, non-negotiable."], dropoff:["Carriage Yard","Enquiries refill ×1.5, +4 max"], hall:["Music Salon","Unlocks recitals"], library:["Copyists' Library","Exam fees & renown ×1.15"] },
+  grand: { piano:["Iron-framed Grand","All practice ×1.15"], cafe:["Café-Konditorei","Motivation decay −15%. Cake is pedagogy."], dropoff:["Carriage Court","Enquiries refill ×1.5, +4 max"], hall:["Gilded Concert Hall","Unlocks recitals"], library:["Music Library","Exam fees & renown ×1.15"] },
+};
+function fName(f){ const o = (ERA_NAMES[era().id]||{})[f.id]; return o ? o[0] : f.name; }
+function fDesc(f){ const o = (ERA_NAMES[era().id]||{})[f.id]; return o ? o[1] : f.desc; }
+
 const FACILITIES = [
   { id:"piano",   name:"Grand Piano",          desc:"All practice ×1.15",                     base:300, g:2.6, max:6 },
   { id:"library", name:"Sheet Music Library",  desc:"Exam fees & renown ×1.15",               base:350, g:2.6, max:6 },
@@ -53,7 +86,7 @@ const RESEARCH = [
   { id:"clinic",     name:"Exam Prep Clinics",    desc:"Exam scores +2%",               base:600, g:2.2,  max:5 },
 ];
 const AUTOMATIONS = [
-  { id:"coordinator", name:"Exam Coordinator",    renown:250,  cash:1200,  desc:"Puts everyone at 100%+ on the exam bus" },
+  { id:"coordinator", name:"Exam Coordinator",    renown:250,  cash:1200,  desc:"Puts everyone at 100%+ on the exam coach or bus" },
   { id:"deputy",      name:"Deputy Head",         renown:800,  cash:5000,  desc:"Pep-talks whoever is most miserable" },
   { id:"registrar",   name:"Enrolment Registrar", renown:2500, cash:25000, desc:"Enrols students for you whenever there's a free room" },
   { id:"impresario",  name:"Impresario",          renown:6000, cash:80000, desc:"Stages recitals whenever possible" },
@@ -83,7 +116,11 @@ function hash(n){ n=(n^61)^(n>>>16); n=n+(n<<3); n=n^(n>>>4); n=Math.imul(n,0x27
 function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
 const talentNotes = t => "♪".repeat(clamp(1+Math.round((t-0.8)/0.15),1,5));
 
-function pickInstrument(){ return pick(INSTRUMENTS).name; }
+INSTRUMENTS.push(
+  { name:"cello", color:"#7A3B22", d:"M11.3,1H12.7V7.1C15.2,7.5 16.7,9.1 16.7,11.1C16.7,12.2 16.2,13 15.5,13.6C16.8,14.3 17.7,15.6 17.7,17.2C17.7,19.8 15.3,21.6 12.5,21.8V23.2H11.5V21.8C8.7,21.6 6.3,19.8 6.3,17.2C6.3,15.6 7.2,14.3 8.5,13.6C7.8,13 7.3,12.2 7.3,11.1C7.3,9.1 8.8,7.5 11.3,7.1Z" },
+  { name:"harp", color:"#9A7A2E", stroke:true, d:"M6,22 L6,3 C9,3 11,6 13,9 C15,12 17,13 20,13 L6,22 M9,5.5 L9,20 M12,8.5 L12,18 M15,11.6 L15,16.2 M18,12.8 L18,14.2" },
+);
+function pickInstrument(){ const pool = era().instruments; return pool ? pick(pool) : pick(INSTRUMENTS).name; }
 function instrumentOf(name){ return INSTRUMENTS.find(i=>i.name===name) || INSTRUMENTS[0]; }
 function instrumentIcon(name, size=17){
   const ins = instrumentOf(name);
@@ -216,9 +253,12 @@ function routeBetween(fromKey, toKey){
    STATE
 ══════════════════════════════════════════════════════════ */
 let S = null;
-function newGame(legacy=0, grads=[], stats=null){
+function newGame(legacy=0, grads=[], stats=null, carry=null){
+  const c = carry || {};
   return {
-    v: 3, t: Date.now(), money: CONFIG.START_MONEY, renown: 0, alumni: 0, legacy,
+    v: 4, t: Date.now(), money: CONFIG.START_MONEY, renown: 0, alumni: 0, legacy,
+    era: c.era || 0, book: c.book || [], mentors: c.mentors || [], legends: c.legends || [], cards: c.cards || [],
+    peak: 0,
     students: [], teachers: 0, rooms: 1, nextId: 1,
     b: { piano:0, library:0, metro:0, cafe:0, hall:0, dropoff:0 },
     r: Object.fromEntries(RESEARCH.map(x=>[x.id,0])),
@@ -272,9 +312,11 @@ function seasonPos(){ return S.seasonT % CONFIG.SEASON_PERIOD; }
 function windowOpen(){ return seasonPos() >= CONFIG.SEASON_PERIOD - CONFIG.SEASON_WINDOW; }
 function recitalCost(){ return 30 + 12*S.students.length; }
 const TIER_ROOMS = [1, 10, 40, 110, 200];      // practice rooms needed for each title
-function tierIndex(rooms=S.rooms){ let t=0; for (let i=0;i<TIER_ROOMS.length;i++) if (rooms >= TIER_ROOMS[i]) t=i; return t; }
-function tierName(){ return TIERS[tierIndex()]; }
-function campusLabel(){ return S.stats.campuses ? `${tierName()} · Campus ${S.stats.campuses+1}` : tierName(); }
+function tierIndex(rooms=S.rooms){ const tr = era().tierRooms || TIER_ROOMS; let t=0; for (let i=0;i<tr.length;i++) if (rooms >= tr[i]) t=i; return t; }
+function tierName(){ return (era().tiers || TIERS)[tierIndex()]; }
+function campusLabel(){ return `${era().label} · ${tierName()}`; }
+// the newest legend gives the recital hall its name
+function hallName(){ const l = S.legends[0]; return l ? `The ${l.name.split(" ").slice(-1)[0]} Hall` : fName(FACILITIES.find(f=>f.id==="hall")); }
 
 /* ══════════════════════════════════════════════════════════
    STUDENTS
@@ -283,7 +325,8 @@ function makeStudent(grade=0){
   const talentFloor = 0.8 + Math.min(0.25, S.renown/4000*0.25);
   return { id:S.nextId++, name:pick(DATA.first)+" "+pick(DATA.last), instrument:pickInstrument(),
     grade, prog:0, mot:rand(70,95), talent:rand(talentFloor,1.4),
-    pepCd:0, zeroT:0, entered:false, onBus:false, slack:false, slackT:rand(4,9), room:0, seat:0 };
+    pepCd:0, zeroT:0, entered:false, onBus:false, slack:false, slackT:rand(4,9), room:0, seat:0,
+    mentor: S.mentors.length ? pick(S.mentors).name : null };
 }
 function assignSeat(s){
   const used = new Set(S.students.filter(o=>o!==s).map(o=>o.room));
@@ -345,7 +388,7 @@ function recital(auto=false){
   emit("recital", { tickets, ren });
 }
 function buyRoom(){
-  if (S.rooms >= MAX_ROOMS) return false;
+  if (S.rooms >= maxRooms()) return false;
   const c = roomCost(); if (S.money < c) return false;
   S.money -= c; S.rooms++;
   emit("built", { what:"room", i:S.rooms-1 });
@@ -363,7 +406,7 @@ function buyFacility(f){
   if (S.b[f.id] >= f.max) return false;
   const c = fCost(f); if (S.money < c) return false;
   S.money -= c; S.b[f.id]++;
-  log(`${f.name} ${f.max===1?"installed":"acquired ("+S.b[f.id]+")"}.`);
+  log(`${fName(f)} ${f.max===1?"installed":"acquired ("+S.b[f.id]+")"}.`);
   emit("built", { what:f.id }); return true;
 }
 function buyResearch(x){
@@ -420,10 +463,12 @@ function passExam(s, h, res){
   res.pass++; res.fee += fee; res.ren += ren; if (h===3){ res.hd++; S.stats.hds++; }
   if (s.grade >= CONFIG.GRADES.length-1){
     S.alumni++; res.grad++;
-    S.grads.unshift({ name:s.name, talent:s.talent, instrument:s.instrument });
+    const g = { name:s.name, talent:s.talent, instrument:s.instrument, era:S.era||0, teacher:s.mentor||null, hd:h===3 };
+    S.grads.unshift(g);
     if (S.grads.length > 40) S.grads.pop();
+    S.book.unshift(g); if (S.book.length > 400) S.book.pop();
     removeStudent(s);
-    const msg = `🎓 ${s.name} passes LMusA with ${hName} and GRADUATES. Alumni bonus +4%.`;
+    const msg = `🎓 ${s.name} passes LMusA with ${hName} and GRADUATES.${s.mentor ? ` A pupil of ${s.mentor}.` : ""} Alumni bonus +4%.`;
     log(msg, "gold");
     res.list.push({ s, text:"LMusA", tone:"brass" });
     emit("leave", { s, kind:"grad", msg });
@@ -440,16 +485,40 @@ function failExam(s, res){
   res.list.push({ s, text:"NOT YET", tone:"red" });
 }
 
-/* ── prestige ── */
+/* ── prestige: sell up and move to a bigger site, a few decades on ──
+   This campus's graduates come back as star teachers (the Legacy bonus), the most
+   gifted of them becomes a legend (a statue, and the recital hall's name), and the
+   old campus is kept as a postcard. */
 function canPrestige(){ return S.alumni >= CONFIG.PRESTIGE_MIN_ALUMNI; }
-function prestige(){
+function lineage(name, depth=0){
+  // "a pupil of a pupil of Clara Hartmann": follow teachers back through the alumni book
+  const g = S.book.find(x=>x.name===name);
+  if (!g || !g.teacher || depth > 6) return [name];
+  return [name].concat(lineage(g.teacher, depth+1));
+}
+function prestigePreview(){
+  const mine = S.grads.slice(0, S.alumni);          // this campus's graduates, newest first
+  const ranked = mine.slice().sort((a,b)=>b.talent-a.talent);
+  return { gain:S.alumni, next:nextEraIndex(), legend: ranked[0] || null, mentors: ranked.slice(0, 6) };
+}
+function prestige(snapshot=null){
   if (!canPrestige()) return false;
-  const gain = S.alumni, stats = S.stats; stats.campuses++;
-  S = newGame(S.legacy + gain, S.grads, stats);
+  const p = prestigePreview(), stats = S.stats, from = S.era||0;
+  stats.campuses++;
+  const card = { era:from, campus:stats.campuses, title:tierName(), rooms:S.rooms, peak:Math.max(S.peak||0, S.students.length),
+    alumni:S.alumni, earned:Math.round(stats.earned), legend: p.legend ? p.legend.name : null, img: snapshot ? stats.campuses : null };
+  const legends = S.legends.slice();
+  if (p.legend) legends.unshift({ name:p.legend.name, instrument:p.legend.instrument, era:from });
+  const carry = { era:p.next, book:S.book, legends, cards:[card].concat(S.cards), mentors: p.mentors.map(g=>({ name:g.name, instrument:g.instrument, era:from })) };
+  S = newGame(S.legacy + p.gain, S.grads, stats, carry);
   emit("reset", {});
   enrolFree();
-  log(`🏛 Campus ${stats.campuses+1} founded. +${gain} Legacy. The removalists broke one piano; we do not speak of it.`, "gold");
-  emit("prestige", { gain });
+  const E = era();
+  log(p.next === from
+    ? `🏛 A fresh site for ${E.name}. +${p.gain} Legacy. The removalists broke one piano; we do not speak of it.`
+    : `🏛 ${E.year}: the school moves to ${E.place} and becomes ${E.name}. +${p.gain} Legacy.`, "gold");
+  for (const m of S.mentors) log(`${m.name} returns to teach ${m.instrument}.`, "gold");
+  emit("prestige", { gain:p.gain, from, to:p.next, legend:p.legend, mentors:S.mentors });
   return true;
 }
 function enrolFree(){ S.enq += 1; enrol(true); }
@@ -469,7 +538,20 @@ function fireEvent(){
   log(e.txt);
   emit("event", { e });
 }
+const ALUMNI_NEWS = [
+  "premieres a symphony in Vienna.", "is engaged as Kapellmeister in Leipzig.", "tours Paris to rave notices.",
+  "plays for a duchess, who weeps openly.", "joins the court orchestra in Dresden.", "publishes a book of studies. Students everywhere groan.",
+  "opens a music school of their own. Imitation, flattery, etc.", "is mobbed by admirers in Milan.", "gives a recital in London; the critics run out of adjectives.",
+  "writes to say they still dream about Bar 12.", "sends the school a crate of sheet music and one very confused parrot.", "is painted in oils, instrument and all.",
+];
+function alumniNews(){
+  const pool = S.book.filter(g=>(g.era||0) < (S.era||0) || S.grads.length > 3);
+  if (!pool.length) return null;
+  const g = pick(pool.slice(0, 60));
+  return `📰 ${g.name} (${ERAS[g.era||0].label} graduate) ${pick(ALUMNI_NEWS)}`;
+}
 function fireExcuse(){
+  if (Math.random() < 0.3){ const n = alumniNews(); if (n){ emit("excuse", { s:null, text:n, news:true }); return; } }
   const c = S.students.filter(s=>s.slack && !s.onBus);
   if (!c.length) return;
   const s = pick(c);
@@ -504,6 +586,7 @@ function collectSurprise(){
 function tick(dt){
   S.stats.playSec += dt;
   S.seasonT += dt;
+  if (S.students.length > (S.peak||0)) S.peak = S.students.length;
   S.masterCd = Math.max(0, S.masterCd-dt);
   S.recitalCd = Math.max(0, S.recitalCd-dt);
   S.recitalShow = Math.max(0, S.recitalShow-dt);
@@ -537,12 +620,12 @@ function tick(dt){
   // exam window & bus
   const open = windowOpen();
   if (open && !S.windowWas){
-    log("— The exam bus pulls up. Session open. —");
+    log(`— The exam ${vehicle()} pulls up. Session open. —`);
     emit("window", { open:true });
   }
   if (open && S.auto.coordinator) sendReady();
   if (!open && S.windowWas){
-    if (S.bus.riders.length){ S.bus.phase = "away"; S.bus.t = CONFIG.BUS_TRIP; log(`— The bus leaves with ${S.bus.riders.length} candidate${S.bus.riders.length>1?"s":""}. —`); }
+    if (S.bus.riders.length){ S.bus.phase = "away"; S.bus.t = CONFIG.BUS_TRIP; log(`— The ${vehicle()} leaves with ${S.bus.riders.length} candidate${S.bus.riders.length>1?"s":""}. —`); }
     emit("window", { open:false, riders:S.bus.riders.length });
   }
   S.windowWas = open;
@@ -585,7 +668,7 @@ let logDirty = true;
 /* ══════════════════════════════════════════════════════════
    SAVE / LOAD / OFFLINE
 ══════════════════════════════════════════════════════════ */
-const SAVE_KEY = "gradeExpectations.save.v3";
+const SAVE_KEY = "gradeExpectations.save.v3";      // the key stays; the save inside is v4
 let storageOK = true;
 function serialize(){ S.t = Date.now(); return JSON.stringify(S); }
 function saveLocal(){ if (!S) return; try { localStorage.setItem(SAVE_KEY, serialize()); storageOK = true; } catch(e){ storageOK = false; } }
@@ -609,7 +692,7 @@ function fromV2(o){
 }
 function loadObject(o){
   if (o && o.v === 1) return fromV2(o);
-  if (!o || (o.v !== 2 && o.v !== 3)) throw new Error("bad save");
+  if (!o || (o.v !== 2 && o.v !== 3 && o.v !== 4)) throw new Error("bad save");
   const base = newGame();
   const g = Object.assign(base, o);
   g.b = Object.assign(newGame().b, o.b); g.r = Object.assign(newGame().r, o.r);
@@ -621,6 +704,16 @@ function loadObject(o){
     g.students = g.students.slice(0, MAX_ROOMS);
     g.v = 3; S = g; g.students.forEach((s,i)=>{ s.room = i; s.seat = 0; });
   }
+  if (g.v === 3){
+    // before eras: every school starts in the 1830s, even one that has already
+    // outgrown the townhouse (it keeps its rooms; it just can't build more here)
+    g.era = 0;
+    if (!o.book) g.book = (g.grads||[]).map(x=>Object.assign({ era:0 }, x));
+    for (const x of g.grads) if (x.era === undefined) x.era = 0;
+    g.peak = g.students.length; g.v = 4;
+  }
+  for (const k of ["book","mentors","legends","cards"]) if (!Array.isArray(g[k])) g[k] = [];
+  if (!ERAS[g.era||0] || !ERAS[g.era||0].built) g.era = 0;
   return g;
 }
 function applyOffline(seconds){

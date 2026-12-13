@@ -293,7 +293,7 @@ function onGameEvent(type, d){
     }
     case "board": break;
     case "window": {
-      if (d.open){ toast("The exam bus has arrived — send anyone who's ready."); sndArp([392,523]); }
+      if (d.open){ toast(`The exam ${vehicle()} has arrived — send anyone who's ready.`); sndArp([392,523]); }
       else if (d.riders){
         for (const id of S.bus.riders){ const a = V.agents.get(id); if (a){ a.hidden = true; a.path = []; a.x = BUS_DOOR[0]; a.y = BUS_DOOR[1]; a.goal = "bus"; } }
       } else V.busLeaveAt = S.stats.playSec;
@@ -335,7 +335,7 @@ function onGameEvent(type, d){
       const accIn = [F,[LW,562],[LW,HALL_DOOR_Y],[HALL.x+HALL.w,HALL_DOOR_Y],[HALL_AISLE,HALL_DOOR_Y],[HALL_AISLE,494.5],[STAGE[0],494.5],[STAGE[0],490.5],[ACC.bench[0],490.5],ACC.bench];
       spawnExtra({ x: 200 - rand(40,90), y: 595, path: [[200,592],[200,586]].concat(accIn), speed: 30, untilRecital:true, accomp:true,
         color:"#1E1E24", then: ()=>accIn.slice(0,-1).reverse().concat(leaverPath()), ttl: 400 });
-      floatText(HALL.x+HALL.w/2, HALL.y-4, "Recital!", "#6E4E0E", { size:14, life:2.4, serif:true });
+      floatText(HALL.x+HALL.w/2, HALL.y-4, S.legends.length ? hallName()+"!" : "Recital!", "#6E4E0E", { size:14, life:2.4, serif:true });
       sndArp([330,392,494]); break;
     }
     case "masterclass": {
@@ -349,11 +349,11 @@ function onGameEvent(type, d){
     }
     case "event": toast(d.e.txt); renderFx(); break;
     case "fx": renderFx(); break;
-    case "excuse": ticker(d.text); break;
+    case "excuse": ticker(d.text, !!d.news); break;
     case "reset": V.recital = null; V.agents.clear(); V.extras = []; V.floaters = []; V.built = {}; V.busLeaveAt = null; V.staticDirty = true; fitCamera(); sheetDirty = true; break;
     case "tier": V.staticDirty = true; toast(`🏛 Your academy is now a <b>${d.name}</b>.`, "gold"); sndArp([262,330,392,523,659,784]);
       floatText(200, 470, d.name+"!", "#6E4E0E", { size:17, life:3.2, rise:34, serif:true }); break;
-    case "prestige": toast(`Campus ${S.stats.campuses+1} founded — +${d.gain} Legacy`, "gold"); sndArp([262,330,392,523,659]); break;
+    case "prestige": showEraCard(d); sndArp([262,330,392,523,659,784]); break;
     case "offline": toast(`Welcome back — ${fm$(d.gain)} in tuition while you were away.`, "gold"); break;
   }
 }

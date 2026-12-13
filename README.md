@@ -9,6 +9,26 @@ The campus is a roofless low-poly 3D diorama (Three.js): drag to pan, pinch or
 scroll to zoom, tap a student to see their card. Students carry instrument cases
 on the move and play their instruments in the practice rooms.
 
+## Eras
+
+Graduating students lets you **move**: the school starts again on a bigger site,
+a few decades later. Each site has its own architecture, street, vehicles,
+clothes and instruments:
+
+1. **1830s, The Salon Conservatoire**: a townhouse on a cobbled square, square
+   pianos in the garrets, a fortepiano in the salon, a stagecoach to the exams.
+2. **1890s, The Grand Conservatoire**: a palace on a gas-lit boulevard, cloisters,
+   a gilded hall, a horse-drawn omnibus. The saxophone arrives.
+3. 1930s Art Deco Academy, 1970s Concrete Arts Centre, 2020s Waterfront Campus,
+   and the Floating Conservatory (still to come; from the 1890s you can re-found
+   on a fresh site meanwhile).
+
+Graduates carry over as Legacy (+10% each), come back as star teachers (their
+pupils' graduations record who taught them, so a family tree builds up), and the
+most gifted becomes a legend with a bronze statue and the recital hall named
+after them. Each campus left behind is kept as a postcard (a snapshot stored in
+the browser).
+
 Play it by opening `index.html` in any browser. It is one self-contained file
 with no external assets (Three.js is inlined), so it runs unchanged on GitHub Pages.
 
@@ -18,6 +38,7 @@ with no external assets (Three.js is inlined), so it runs unchanged on GitHub Pa
 - `src/logic.js` — game rules only (runs headless with `?sim`).
 - `src/view-shared.js` — people, traffic, the bus, floaters, sound, event handling.
 - `src/view3d.js` — the Three.js renderer, camera and gestures.
+- `src/view-eras.js` — how each era looks: themes, period buildings, the town.
 - `src/ui.js` — HUD, sheets, controls, boot and the main loop.
 - `vendor/three.min.js` — Three.js r149 (MIT, licence alongside).
 - `build.js` — builds `index.html` from the source, pulling the reused text
@@ -39,4 +60,5 @@ With Playwright installed, these run the game logic headless (`index.html?sim`):
 ```bash
 node tools/sim.js active 3 2      # style (active|idle), runs, hours
 node tools/sim2.js 2 120          # balanced staffing vs never hiring teachers, runs, minutes
+node tools/sim3.js active 2 8 3   # prestige pacing: style, runs, graduates needed to move, sites
 ```

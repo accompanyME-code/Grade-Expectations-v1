@@ -194,16 +194,25 @@ function buildCell(b, slot, i){
   const cx = slot.x+slot.w/2, cz = slot.y+slot.h/2, half = (side==="L"||side==="R" ? slot.w : slot.h)/2;
   const at = d => [cx + fx*(half-d), cz + fz*(half-d)];      // a point d units out from the piano wall
   const k = 0.95, [px,pz] = at(1.1*k+0.5);
-  upright(b, px, pz, yaw+Math.PI, k);
+  if (TH.id === "salon"){ const [qx,qz] = at(1.9); squarePiano(b, qx, qz, yaw+Math.PI); }
+  else upright(b, px, pz, yaw+Math.PI, k);
+  if (TH.id === "grand"){ const [cx2,cz2] = at(0.4); for (const l of [-3.6, 3.6]){ bx(b, cx2 + fz*l, FLOOR_Y+5.2, cz2 - fx*l, 0.5, 0.5, 0.5, PAL.brass); bx(b, cx2 + fz*l, FLOOR_Y+5.7, cz2 - fx*l, 0.3, 0.8, 0.3, "#F2E8CF"); bx(b, cx2 + fz*l, FLOOR_Y+6.6, cz2 - fx*l, 0.28, 0.4, 0.28, "#FFD27A"); } }
   // the music stand sits a little to one side so the player reads across it
   const [sx,sz] = at(7.1), lat = 2.3;
   musicStand(b, sx + fz*lat, sz - fx*lat, yaw+Math.PI);
   // a small rug and, now and then, a poster or a pot plant by the door
   const [rx,rz] = at(9.4);
-  bx(b, rx, FLOOR_Y, rz, side==="L"||side==="R" ? 4.2 : 6, 0.05, side==="L"||side==="R" ? 6 : 4.2, RUG_COLS[hash(i*7)%RUG_COLS.length]);
+  const rugs = TH.rug || RUG_COLS;
+  bx(b, rx, FLOOR_Y, rz, side==="L"||side==="R" ? 4.2 : 6, 0.05, side==="L"||side==="R" ? 6 : 4.2, rugs[hash(i*7)%rugs.length]);
   const h = hash(i*11)%5;
   if (h === 0){ const [qx,qz] = at(11.2); b.add(G.ico, M(qx - fz*3, FLOOR_Y+1.4, qz + fx*3, 1.9, 2.4, 1.9), "#5E8A68"); }
-  if (h === 1){ const [qx,qz] = at(0.75); bx(b, qx - fz*3.2, FLOOR_Y+1.4, qz + fx*3.2, side==="L"||side==="R" ? 0.1 : 1.8, 2.2, side==="L"||side==="R" ? 1.8 : 0.1, POSTERS[hash(i)%POSTERS.length]); }
+  if (h === 1){
+    const [qx,qz] = at(0.75), v = side==="L"||side==="R";
+    if (TH.period){   // a framed portrait of some stern composer
+      bx(b, qx - fz*3.2, FLOOR_Y+3.2, qz + fx*3.2, v ? 0.12 : 2.2, 2.8, v ? 2.2 : 0.12, PAL.brass);
+      bx(b, qx - fz*3.2 + fx*-0.05, FLOOR_Y+3.5, qz + fx*3.2 + fz*-0.05, v ? 0.12 : 1.6, 2.2, v ? 1.6 : 0.12, "#3E3428");
+    } else bx(b, qx - fz*3.2, FLOOR_Y+1.4, qz + fx*3.2, v ? 0.1 : 1.8, 2.2, v ? 1.8 : 0.1, POSTERS[hash(i)%POSTERS.length]);
+  }
   WALL_T = 0.6;
   wallsFor(b, slot, [{ side, at: side==="L"||side==="R" ? slot.door[1] : slot.door[0], gap:3.6 }]);
   WALL_T = 1.1;
@@ -211,14 +220,15 @@ function buildCell(b, slot, i){
 // the founder's studio in the house: bigger, with a grand once you've bought one
 function buildStudio(b, slot){
   floorPlanks(b, slot, PAL.floorA, PAL.plank);
-  bx(b, slot.x+slot.w/2+4, FLOOR_Y, slot.y+slot.h/2, 30, 0.06, 44, RUG_COLS[0]);
+  bx(b, slot.x+slot.w/2+4, FLOOR_Y, slot.y+slot.h/2, 30, 0.06, 44, (TH.rug || RUG_COLS)[0]);
+  if (TH.period) chandelier(b, slot.x+slot.w/2+4, slot.y+slot.h/2, 11, 2.6);
   const [qx,qz] = seatPos(slot, 1);
   if (S.b.piano) grand(b, qx, qz - 3.4*0.85, 0, 0.85);
   else upright(b, qx, qz - 3.6*0.95, 0, 0.95);
   const [sx,sz] = seatPos(slot, 0);
   musicStand(b, sx + 2.6, sz, -Math.PI/2);
   bx(b, slot.x+slot.w-3.5, FLOOR_Y, slot.y+6, 2.4, 6, 9, "#7A5B4F");                // bookcase
-  for (let j=0;j<4;j++) bx(b, slot.x+slot.w-3.5, FLOOR_Y+1+j*1.3, slot.y+6, 2.5, 0.9, 8, POSTERS[j]);
+  for (let j=0;j<4;j++) bx(b, slot.x+slot.w-3.5, FLOOR_Y+1+j*1.3, slot.y+6, 2.5, 0.9, 8, TH.period ? ["#6B2E2A","#2E3A4E","#5A4A2E","#3A4A3A"][j] : POSTERS[j]);
   b.add(G.ico, M(slot.x+4, FLOOR_Y+2.6, slot.y+slot.h-5, 3.6, 3.2, 3.6), "#5E8A68");
   bx(b, slot.x+4, FLOOR_Y, slot.y+slot.h-5, 2.4, 1.6, 2.4, "#B07A52");
   wallsFor(b, slot, [{ side:"L", at: slot.door[1] }]);
@@ -232,19 +242,29 @@ function buildCorridors(b){
     const c = wingCor(w);
     if (w.v){
       const top = Math.min(...cells.map(sl=>sl.y));
-      bx(b, c, 0, (top + w.y+w.len)/2, COR_W, FLOOR_Y-0.05, w.y+w.len-top, "#D8CDBB");
-      for (let y = top+3; y < w.y+w.len; y += 6) bx(b, c, FLOOR_Y-0.05, y, COR_W-0.4, 0.02, 0.12, "#C9BDA8");
+      bx(b, c, 0, (top + w.y+w.len)/2, COR_W, FLOOR_Y-0.05, w.y+w.len-top, TH.id==="grand" ? "#EDE6D6" : TH.id==="salon" ? "#B8AD98" : "#D8CDBB");
+      if (TH.id === "grand"){ for (let y = top; y < w.y+w.len-0.1; y += 4) for (const dx of [-2, 2]) if (((y-top)/4 + (dx>0)) % 2 < 1) bx(b, c+dx, FLOOR_Y-0.05, y+2, 4, 0.03, 4, "#2A2622"); }
+      else for (let y = top+3; y < w.y+w.len; y += 6) bx(b, c, FLOOR_Y-0.05, y, COR_W-0.4, 0.02, 0.12, TH.id==="salon" ? "#A39880" : "#C9BDA8");
       // the far end, and a lamp at each end
       bx(b, c, 0, top-0.3, COR_W+1.2, WALL_H, 0.6, PAL.wall); bx(b, c, WALL_H, top-0.3, COR_W+1.4, 0.35, 0.75, PAL.wallCap);
       bx(b, c, 0, w.y+w.len+5, COR_W, 0.25, 10, PAL.path);
       // a sign over the entrance
-      for (const dx of [-COR_W/2-0.4, COR_W/2+0.4]) bx(b, c+dx, 0, w.y+w.len+0.5, 0.5, 6.4, 0.5, PAL.wallCap);
-      bx(b, c, 6.4, w.y+w.len+0.5, COR_W+1.4, 1.4, 0.6, PAL.ink);
-      bx(b, c, 6.6, w.y+w.len+0.85, COR_W-0.6, 1.0, 0.1, PAL.brass);
+      if (TH.id === "grand"){
+        // a stone arch into the cloister
+        for (const dx of [-COR_W/2-0.6, COR_W/2+0.6]) column(b, c+dx, w.y+w.len+0.5, 6.2, 0.6);
+        bx(b, c, 7.4, w.y+w.len+0.5, COR_W+3, 1.6, 1.4, "#E6DCC6");
+        b.add(G.cyl, M(c, 9, w.y+w.len+0.5, 3, 1.4, 3, 0, Math.PI/2), "#E6DCC6");
+      } else {
+        for (const dx of [-COR_W/2-0.4, COR_W/2+0.4]) bx(b, c+dx, 0, w.y+w.len+0.5, 0.5, 6.4, 0.5, PAL.wallCap);
+        bx(b, c, 6.4, w.y+w.len+0.5, COR_W+1.4, 1.4, 0.6, PAL.ink);
+        bx(b, c, 6.6, w.y+w.len+0.85, COR_W-0.6, 1.0, 0.1, PAL.brass);
+        if (TH.id === "salon") bx(b, c, 8.2, w.y+w.len+0.5, 0.5, 0.9, 0.5, "#FFD98A");       // a lantern over the door
+      }
     } else {
       const xs = [...new Set(cells.map(sl=>sl.x))];
       for (const d of [84,316]){ const k = Math.floor((d-w.x)/CELL_W); xs.push(w.x+k*CELL_W); }
-      for (const x of new Set(xs)) bx(b, x+CELL_W/2, 0, c, CELL_W+0.05, FLOOR_Y-0.05, COR_W, "#D8CDBB");
+      for (const x of new Set(xs)) bx(b, x+CELL_W/2, 0, c, CELL_W+0.05, FLOOR_Y-0.05, COR_W, TH.id==="grand" ? "#EDE6D6" : TH.id==="salon" ? "#B8AD98" : "#D8CDBB");
+      if (TH.id === "grand") for (const x of new Set(xs)) for (let k=0;k<2;k++) for (const dz of [-2,2]) if ((Math.round((x-w.x)/4.5)+k+(dz>0))%2) bx(b, x+2.25+k*4.5, FLOOR_Y-0.05, c+dz, 4.5, 0.03, 4, "#2A2622");
       for (const d of [84,316]) bx(b, d, 0, c+COR_W/2+CELL_D/2, 5, 0.25, CELL_D+1, PAL.path);
       const x1 = Math.min(...xs), x2 = Math.max(...xs)+CELL_W;
       for (const x of [x1-0.3, x2+0.3]){ bx(b, x, 0, c, 0.6, WALL_H, COR_W+1.2, PAL.wall); bx(b, x, WALL_H, c, 0.75, 0.35, COR_W+1.4, PAL.wallCap); }
@@ -254,33 +274,49 @@ function buildCorridors(b){
 function doorSideOf(slot){ return slot.side; }
 function buildHouse(b){
   const r = { x:150, y:470, w:40, h:76 };
-  slab(b, r, 0, FLOOR_Y, "#EFE7D6");
-  bx(b, 157, FLOOR_Y, 503, 3.4, 3.0, 20, PAL.brass);                     // front desk
-  bx(b, 157, FLOOR_Y+3.0, 503, 4.0, 0.3, 21, "#7A5A2A");
+  if (TH.period) floorPlanks(b, r, PAL.floorA, PAL.plank); else slab(b, r, 0, FLOOR_Y, "#EFE7D6");
+  bx(b, 157, FLOOR_Y, 503, 3.4, 3.0, 20, TH.period ? "#6B4630" : PAL.brass);                     // front desk
+  bx(b, 157, FLOOR_Y+3.0, 503, 4.0, 0.3, 21, TH.period ? "#4A3020" : "#7A5A2A");
+  if (TH.period){ bx(b, 157, FLOOR_Y+3.3, 498, 0.6, 1.2, 0.6, "#F2E8CF"); bx(b, 157, FLOOR_Y+4.5, 498, 0.5, 0.5, 0.5, "#FFD27A"); bx(b, 157, FLOOR_Y+3.3, 508, 1.6, 0.2, 2.2, "#E9E2D0"); }
   bx(b, 172, FLOOR_Y, 527, 12, 0.08, 12, PAL.red);                         // rug
   bx(b, 183, FLOOR_Y, 480, 4, 5, 4, "#B07A52"); b.add(G.ico, M(183, FLOOR_Y+6.5, 480, 4, 4, 4), "#5E8A68");
   for (const z of [520,532]) bx(b, 186, FLOOR_Y, z, 4, 1.7, 9, "#7A5B4F");   // waiting chairs
   wallsFor(b, r, [{ side:"B", at:170, gap:8 }, { side:"T", at:170, gap:8 }, { side:"R", at:508 }]);
+  if (TH.period) eraPortico(b);
 }
 function buildHall(b){
-  floorPlanks(b, HALL, "#DCC6A0", "#CDB58C");
+  const salon = TH.id === "salon", gild = TH.id === "grand";
+  floorPlanks(b, HALL, salon ? "#A8845C" : gild ? "#B39470" : "#DCC6A0", salon ? "#977450" : gild ? "#A28362" : "#CDB58C");
+  if (TH.period){ chandelier(b, HALL.x+HALL.w/2, HALL.y+40, 12, 3); chandelier(b, HALL.x+HALL.w/2, HALL.y+66, 12, 3); }
+  if (gild) for (let z=HALL.y+28; z<HALL.y+HALL.h-4; z+=14) for (const x of [HALL.x+1.6, HALL.x+HALL.w-1.6]) if (Math.abs(z-HALL_DOOR_Y) > 6) column(b, x, z, 7.2, 0.7, "#E9DCC0");
   bx(b, HALL.x+HALL.w/2, FLOOR_Y, HALL.y+12, HALL.w-2, 1.6, 20, "#5A4232");            // stage
   bx(b, HALL.x+HALL.w/2, FLOOR_Y+1.6, HALL.y+21.6, HALL.w-2, 0.3, 0.8, PAL.red);
   for (let i=0;i<12;i++){                                                             // curtain folds
     const x = HALL.x+3+i*((HALL.w-6)/11);
-    bx(b, x, FLOOR_Y+1.6, HALL.y+2.6, 5.2, 9, 1.2 + (i%2)*0.6, i%2 ? "#8E2520" : "#A8322B");
+    bx(b, x, FLOOR_Y+1.6, HALL.y+2.6, 5.2, 9, 1.2 + (i%2)*0.6, salon ? (i%2 ? "#34503C" : "#40604A") : (i%2 ? "#8E2520" : "#A8322B"));
   }
   bx(b, HALL.x+HALL.w/2, FLOOR_Y+10.6, HALL.y+2.6, HALL.w-2, 1.2, 2.2, PAL.brass);      // pelmet
   grand(b, ACC.x, ACC.y, ACC.yaw, 0.9, FLOOR_Y+1.6);              // on the stage, keyboard toward the soloist
   bx(b, STAGE[0], FLOOR_Y, HALL.y+22.6, 6, 0.8, 1.4, "#4A3628");                       // steps up to the stage
   for (let i=0;i<HALL_COLS*HALL_ROWS;i++){                                            // chairs facing the stage
     const [x,z] = hallSeat(i);
-    bx(b, x, FLOOR_Y, z+0.5, 2.6, 1.9, 2.2, "#7A2E2A");
-    bx(b, x, FLOOR_Y+1.9, z+1.5, 2.6, 2.4, 0.4, "#7A2E2A");
+    const seat = salon ? "#7A2E3A" : gild ? "#8E2520" : "#7A2E2A", back = salon ? "#B08A3E" : gild ? "#C99A2E" : "#7A2E2A";
+    bx(b, x, FLOOR_Y, z+0.5, 2.6, 1.9, 2.2, seat);
+    bx(b, x, FLOOR_Y+1.9, z+1.5, 2.6, 2.4, 0.4, back);
   }
-  wallsFor(b, HALL, [{ side:"R", at:513, gap:8 }], 5.5);
+  wallsFor(b, HALL, [{ side:"R", at:513, gap:8 }], gild ? 7 : 5.5, PAL.wall, gild ? PAL.brass : PAL.wallCap);
 }
 function buildPark(b){
+  if (TH.period){
+    // a carriage yard: cobbles, a hitching rail and a water trough
+    slab(b, PARK, 0, 0.25, "#9C9280");
+    bx(b, PARK.x+31, 0, (PARK.y+PARK.h+ROAD.y1)/2, 16, 0.24, ROAD.y1-(PARK.y+PARK.h), "#9C9280");
+    for (let x=PARK.x+2; x<PARK.x+PARK.w; x+=2.6) bx(b, x, 0.25, PARK.y+PARK.h/2, 0.12, 0.02, PARK.h, "#8A8070");
+    bx(b, PARK.x+31, 0.25, PARK.y+4, 10, 1.6, 3, "#8A8E90"); bx(b, PARK.x+31, 1.85, PARK.y+4, 9, 0.05, 2.2, "#7FA0A8");
+    for (const z of [PARK.y+20, PARK.y+46, PARK.y+72]) { bx(b, PARK.x+31, 0.25, z, 0.4, 3, 0.4, "#4A3A2E"); bx(b, PARK.x+31, 3, z, 0.5, 0.4, 10, "#6B4A30"); }
+    for (const [x,z] of [[PARK.x+4,PARK.y+80],[PARK.x+58,PARK.y+8]]) bx(b, x, 0.25, z, 3.4, 2.2, 2.6, "#D8B868");   // hay
+    return;
+  }
   slab(b, PARK, 0, 0.25, "#8C8780");
   bx(b, PARK.x+31, 0, (PARK.y+PARK.h+ROAD.y1)/2, 16, 0.24, ROAD.y1-(PARK.y+PARK.h), "#8C8780");
   for (let i=0;i<=6;i++){
@@ -295,10 +331,17 @@ function buildLibrary(b){
   wallsFor(b, r, [{ side:"B", at:200, gap:6 }], H, "#D8C3A0", "#6E5A44");
   // windows along the front
   for (let x=r.x+12; x<r.x+r.w-8; x+=16) if (Math.abs(x-200) > 8) bx(b, x, 2.4, r.y+r.h+0.62, 6, 3.6, 0.2, "#3E4C57");
-  // gabled roof
-  const half = r.h/2 + 2, rise = 7, len = Math.hypot(half, rise), ang = Math.atan2(rise, half);
-  b.add(G.box, M(r.x+r.w/2, H+rise/2, r.y+half/2-1, r.w+4, 0.8, len, 0, -ang), "#5E4A3E");
-  b.add(G.box, M(r.x+r.w/2, H+rise/2, r.y+r.h-half/2+1, r.w+4, 0.8, len, 0, ang), "#6B5446");
+  // gabled roof (slate in the 1830s, a copper mansard in the 1890s)
+  if (TH.id === "grand"){
+    bx(b, r.x+r.w/2, H, r.y+r.h/2, r.w+1, 5, r.h+1, "#6E8F7E");
+    bx(b, r.x+r.w/2, H+5, r.y+r.h/2, r.w-4, 0.5, r.h-4, "#5E7A6C");
+    for (let x=r.x+14; x<r.x+r.w-6; x+=22) bx(b, x, H+1, r.y+r.h+0.6, 3, 3, 1.4, "#E6DCC6");
+    b.add(G.ico, M(r.x+r.w/2, H+7, r.y+r.h/2, 6, 6, 6), "#6E8F7E");
+  } else {
+    const half = r.h/2 + 2, rise = 7, len = Math.hypot(half, rise), ang = Math.atan2(rise, half);
+    b.add(G.box, M(r.x+r.w/2, H+rise/2, r.y+half/2-1, r.w+4, 0.8, len, 0, -ang), TH.id==="salon" ? "#4F5866" : "#5E4A3E");
+    b.add(G.box, M(r.x+r.w/2, H+rise/2, r.y+r.h-half/2+1, r.w+4, 0.8, len, 0, ang), TH.id==="salon" ? "#5A6472" : "#6B5446");
+  }
   // the more levels, the more shelves visible through the door… and a sign
   bx(b, 200, H-1.6, r.y+r.h+0.8, 20, 2.2, 0.3, PAL.ink);
   bx(b, 200, H-1.2, r.y+r.h+0.98, 17, 1.4, 0.1, PAL.brass);
@@ -336,6 +379,7 @@ function buildFountain(b){
 }
 function buildCampus(){
   const b = new Batch();
+  if (TH.period) return buildEraCampus(b);
   // lawn, hedges, gate
   bx(b, 200, 0, 346, 384, 0.12, 492, PAL.lawn);
   const hedge = (x,z,lx,lz)=>{ bx(b, x, 0, z, lx, 2.6, lz, PAL.hedge); bx(b, x, 2.6, z, lx-0.4, 0.5, lz-0.4, PAL.hedgeTop); };
@@ -370,6 +414,7 @@ function buildCampus(){
   if (S.b.dropoff) buildPark(b); else for (const t of PARK_TREES) tree(b, t);
   if (S.b.library) buildLibrary(b); else for (const t of LIB_TREES) tree(b, t);
   if (S.b.metro) buildShed(b); else for (const t of SHED_TREES) tree(b, t);
+  buildLegends(b);
   // the bus stop
   for (const x of [BUS_PARK_X+9, BUS_PARK_X+23]) bx(b, x, 0.3, 588.5, 0.4, 6, 0.4, "#3A342C");
   bx(b, BUS_PARK_X+16, 6.3, 589, 16, 0.4, 4.5, "#9DB0B8");
@@ -377,8 +422,37 @@ function buildCampus(){
   return b.mesh();
 }
 
+// the same campus, built in period dress
+function buildEraCampus(b){
+  eraGrounds(b);
+  if (S.b.cafe) eraCafe(b); else eraFountain(b);
+  for (const t of GARDEN_W) tree(b, t);
+  for (const t of GARDEN_E) tree(b, t);
+  buildStudio(b, ROOM_SLOTS[0]);
+  for (let i=1;i<MAX_ROOMS;i++){
+    if (i < S.rooms) buildCell(b, ROOM_SLOTS[i], i);
+    else if (i !== S.rooms) for (const t of SLOT_TREES[i]) tree(b, t);
+  }
+  buildCorridors(b);
+  buildHouse(b);
+  if (S.b.hall) buildHall(b); else for (const t of HALL_TREES) tree(b, t);
+  if (S.b.dropoff) buildPark(b); else for (const t of PARK_TREES) tree(b, t);
+  if (S.b.library) buildLibrary(b); else for (const t of LIB_TREES) tree(b, t);
+  if (S.b.metro) buildShed(b); else for (const t of SHED_TREES) tree(b, t);
+  buildLegends(b);
+  // the coach stop: a post with a painted sign
+  bx(b, BUS_PARK_X+16, 0.3, 588.5, 0.5, 8, 0.5, "#2A2A2E");
+  bx(b, BUS_PARK_X+16, 6.6, 588.9, 5, 2.4, 0.3, "#2F4A3A"); bx(b, BUS_PARK_X+16, 6.9, 589.1, 4.2, 1.7, 0.1, PAL.brass);
+  return b.mesh();
+}
+// statues of the school's legends, newest first, either side of the front path
+function buildLegends(b){ S.legends.slice(0, STATUE_SPOTS.length).forEach((l,i)=>eraStatue(b, STATUE_SPOTS[i][0], STATUE_SPOTS[i][1])); }
+
 /* ── static surroundings: ground, street, forest (built once) ── */
+let worldGroup = null;
 function buildWorld(){
+  if (worldGroup){ scene.remove(worldGroup); disposeTree(worldGroup); }
+  worldGroup = new T.Group(); worldGroup.name = "world";
   const b = new Batch();
   bx(b, 200, -0.4, 400, 3200, 0.4, 3200, PAL.ground);
   bx(b, 200, 0, 618, 3200, 0.18, ROAD.y2-ROAD.y1, PAL.road);
@@ -386,27 +460,33 @@ function buildWorld(){
   bx(b, 200, 0, 643, 3200, 0.35, 10, PAL.footpath);
   bx(b, 200, 0.35, 597.8, 3200, 0.06, 0.6, PAL.kerb);
   bx(b, 200, 0.35, 638.2, 3200, 0.06, 0.6, PAL.kerb);
+  if (TH.period) buildEraStreet(b);
+  else {
   for (let x=-1400; x<1800; x+=13) if (Math.abs(x-200) > 14) bx(b, x, 0.18, 618, 7, 0.03, 0.7, PAL.line);
   for (let i=0;i<7;i++) bx(b, 200, 0.18, 601.5+i*5.3, 14, 0.03, 2.6, PAL.line);   // zebra crossing
   bx(b, BUS_PARK_X, 0.18, 600.5, 56, 0.03, 0.6, "#E9C75F");
+  }
   // street lamps
-  for (let x=-600; x<1000; x+=46){
+  if (!TH.period) for (let x=-600; x<1000; x+=46){
     if (Math.abs(x-200) < 20) continue;
     bx(b, x, 0.35, 588.5, 0.5, 11, 0.5, "#3E3A36");
     bx(b, x, 11.3, 590, 0.4, 0.4, 3.2, "#3E3A36");
     bx(b, x, 10.8, 591.4, 1.4, 0.5, 1.4, "#F3E2B0");
   }
-  const world = b.mesh(false, true);
-  world.name = "world";
-  scene.add(world);
+  const world = b.mesh(TH.period, true);
+  worldGroup.add(world);
+  if (TH.period) buildTown(worldGroup);
   // forest in chunks so off-screen chunks are culled
   const chunks = new Map();
   for (const t of FOREST){
+    if (TH.period && inTown(t.x, t.y)) continue;
     const k = Math.floor(t.x/320)+","+Math.floor(t.y/320);
     if (!chunks.has(k)) chunks.set(k, new Batch());
     tree(chunks.get(k), t);
   }
-  for (const fb of chunks.values()){ const m = fb.mesh(false, false); m.geometry.computeBoundingSphere(); scene.add(m); }
+  for (const fb of chunks.values()){ const m = fb.mesh(false, false); m.geometry.computeBoundingSphere(); worldGroup.add(m); }
+  scene.add(worldGroup);
+  V.worldEra = S.era||0;
 }
 
 /* ── instanced people & props ── */
@@ -461,27 +541,92 @@ function buildInstancing(){
   mkIM("phone", box, "#1A1A1E", MAXF);
   mkIM("screen", box, "#BFE3FF", MAXF, false, true);
   mkIM("cloud", new T.IcosahedronGeometry(1, 1), "#6F7787", MAXF*2);
-  // cars
-  const cb = new Batch();
-  cb.add(G.box, M(0, 1.6, 0, 11, 2.4, 5.6), "#FFFFFF");
-  cb.add(G.box, M(-0.6, 3.6, 0, 6, 1.7, 5.0), "#EDEDED");
-  cb.add(G.box, M(-0.6, 3.6, 0, 6.15, 1.1, 5.1), "#5A6670");
-  for (const [x,z] of [[-3.6,-2.6],[3.6,-2.6],[-3.6,2.6],[3.6,2.6]]) cb.add(G.cyl, M(x, 1.0, z, 2.0, 0.8, 2.0, 0, Math.PI/2), "#1E1E1E");
-  const carMat = new T.MeshLambertMaterial({ vertexColors:true });
-  const cars = new T.InstancedMesh(cb.geometry(), carMat, 120);
-  cars.instanceMatrix.setUsage(T.DynamicDrawUsage); cars.setColorAt(0, col("#fff")); cars.castShadow = true; cars.frustumCulled = false; cars.count = 0;
-  cars.userData.n = 0; cars.userData.pc = true;
-  scene.add(cars); IM.car = cars;
-  // the exam bus
-  const bb = new Batch();
-  bb.add(G.box, M(0, 4.6, 0, 50, 7.4, 12), PAL.red);
-  bb.add(G.box, M(0, 6.2, 0, 50.2, 2.6, 12.2), "#2E3A44");
-  bb.add(G.box, M(0, 2.6, 0, 50.2, 1.2, 12.2), "#F3EDDF");
-  bb.add(G.box, M(0, 8.5, 0, 48, 0.5, 11), "#B5352C");
-  bb.add(G.box, M(6, 8.9, 0, 10, 0.5, 6), "#E9E4D8");
-  bb.add(G.box, M(-14, 8.9, 0, 8, 0.5, 6), "#E9E4D8");
-  bb.add(G.box, M(-14, 4.6, -6.1, 4, 6, 0.2), "#2E3A44");   // door (north side)
-  for (const [x,z] of [[-16,-5.6],[16,-5.6],[-16,5.6],[16,5.6]]) bb.add(G.cyl, M(x, 1.3, z, 2.6, 1.2, 2.6, 0, Math.PI/2), "#1E1E1E");
+  // costume pieces for the period eras
+  mkIM("skirt", new T.CylinderGeometry(0.55, 1.05, 1, 10), "#fff", MAXF, true);
+  mkIM("tophat", new T.CylinderGeometry(0.5, 0.5, 1, 10), "#1E1E22", MAXF);
+  mkIM("brim", new T.CylinderGeometry(0.5, 0.5, 1, 12), "#1E1E22", MAXF);
+  mkIM("book", box, "#6B2E2A", MAXF);
+  mkIM("pages", box, "#F2EAD6", MAXF);
+  // cello and harp
+  mkIM("cBody", cylZ, "#7A3B22", 300);
+  mkIM("harpW", box, "#B8902E", 1200);
+  mkIM("string", box, "#F2E8CF", 1200);
+  makeVehicles();
+}
+// the street traffic and the exam vehicle: cars and a bus today; carriages and a
+// stagecoach in the 1830s; cabs and a horse-drawn omnibus in the 1890s
+const HORSE_COLS = ["#7A4A2A","#5A3A22","#8A6A4A","#3A2A20","#B8A890","#6B4A30"];
+function horseInto(b, x0, z0, k=1){
+  const dark = "#2A2018";
+  b.add(G.box, M(x0, 5.1*k, z0, 6*k, 2.6*k, 2*k), "#FFFFFF");
+  for (const [lx,lz] of [[-2.3,-0.6],[-2.3,0.6],[2.2,-0.6],[2.2,0.6]]){ b.add(G.box, M(x0+lx*k, 1.9*k, z0+lz*k, 0.55*k, 3.8*k, 0.55*k), "#FFFFFF"); b.add(G.box, M(x0+lx*k, 0.25*k, z0+lz*k, 0.65*k, 0.5*k, 0.65*k), dark); }
+  b.add(G.box, M(x0+3.4*k, 6.7*k, z0, 1.2*k, 3.4*k, 1.0*k, 0, 0, -0.6), "#FFFFFF");
+  b.add(G.box, M(x0+3.1*k, 7.1*k, z0, 0.5*k, 3.0*k, 0.4*k, 0, 0, -0.6), dark);
+  b.add(G.box, M(x0+4.7*k, 7.9*k, z0, 2.4*k, 1.1*k, 0.9*k, 0, 0, -0.45), "#FFFFFF");
+  b.add(G.box, M(x0-3.3*k, 4.4*k, z0, 0.45*k, 2.6*k, 0.45*k, 0, 0, 0.35), dark);
+}
+function makeVehicles(){
+  for (const k of ["car","horse","bus"]) if (IM[k]){ scene.remove(IM[k]); IM[k].geometry.dispose(); IM[k].material.dispose(); delete IM[k]; }
+  const mkInst = (geom, n)=>{ const m = new T.InstancedMesh(geom, new T.MeshLambertMaterial({ vertexColors:true }), n);
+    m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.setColorAt(0, col("#fff")); m.castShadow = true; m.frustumCulled = false; m.count = 0;
+    m.userData.n = 0; m.userData.pc = true; scene.add(m); return m; };
+  const cb = new Batch(), bb = new Batch();
+  if (!TH.period){
+    cb.add(G.box, M(0, 1.6, 0, 11, 2.4, 5.6), "#FFFFFF");
+    cb.add(G.box, M(-0.6, 3.6, 0, 6, 1.7, 5.0), "#EDEDED");
+    cb.add(G.box, M(-0.6, 3.6, 0, 6.15, 1.1, 5.1), "#5A6670");
+    for (const [x,z] of [[-3.6,-2.6],[3.6,-2.6],[-3.6,2.6],[3.6,2.6]]) cb.add(G.cyl, M(x, 1.0, z, 2.0, 0.8, 2.0, 0, Math.PI/2), "#1E1E1E");
+    // the exam bus
+    bb.add(G.box, M(0, 4.6, 0, 50, 7.4, 12), PAL.red);
+    bb.add(G.box, M(0, 6.2, 0, 50.2, 2.6, 12.2), "#2E3A44");
+    bb.add(G.box, M(0, 2.6, 0, 50.2, 1.2, 12.2), "#F3EDDF");
+    bb.add(G.box, M(0, 8.5, 0, 48, 0.5, 11), "#B5352C");
+    bb.add(G.box, M(6, 8.9, 0, 10, 0.5, 6), "#E9E4D8");
+    bb.add(G.box, M(-14, 8.9, 0, 8, 0.5, 6), "#E9E4D8");
+    bb.add(G.box, M(-14, 4.6, -6.1, 4, 6, 0.2), "#2E3A44");   // door (north side)
+    for (const [x,z] of [[-16,-5.6],[16,-5.6],[-16,5.6],[16,5.6]]) bb.add(G.cyl, M(x, 1.3, z, 2.6, 1.2, 2.6, 0, Math.PI/2), "#1E1E1E");
+
+  } else {
+    // a closed carriage behind one horse (the instance colour paints the body)
+    const wood = "#3A2A1E";
+    cb.add(G.box, M(-3.6, 4.0, 0, 4.6, 3.4, 4.2), "#FFFFFF");
+    cb.add(G.box, M(-3.6, 4.6, 0, 4.7, 1.2, 4.3), "#3E4650");
+    cb.add(G.box, M(-3.6, 5.9, 0, 5.0, 0.4, 4.6), "#2A2622");
+    cb.add(G.box, M(-0.6, 4.0, 0, 1.6, 1.4, 3.0), "#2A2622");
+    for (const z of [-2.3, 2.3]){ cb.add(G.cyl, M(-4.6, 1.8, z, 3.6, 0.3, 3.6, 0, Math.PI/2), wood); cb.add(G.cyl, M(-1.0, 1.3, z, 2.6, 0.3, 2.6, 0, Math.PI/2), wood); }
+    for (const z of [-1.0, 1.0]) cb.add(G.box, M(1.6, 3.4, z, 4.4, 0.25, 0.25), "#4A3A2E");
+    IM.car = mkInst(cb.geometry(), 120);
+    const hb = new Batch(); horseInto(hb, 5.4, 0, 0.8);
+    IM.horse = mkInst(hb.geometry(), 120);
+    // the exam vehicle, front toward +x, door at x −14 on the north side
+    const gold = "#C99A2E";
+    if (TH.id === "salon"){
+      bb.add(G.box, M(-11, 6.4, 0, 18, 6.6, 9), "#2F4A3A");
+      bb.add(G.box, M(-11, 7.6, 0, 18.2, 2.2, 9.2), "#3E4650");
+      bb.add(G.box, M(-11, 3.0, 0, 18.4, 0.6, 9.4), gold);
+      bb.add(G.box, M(-11, 9.9, 0, 18.6, 0.5, 9.6), "#1E2A22");
+      for (const [x,c] of [[-16,"#6B4A30"],[-11,"#8A6A3A"],[-6,"#5A3A2A"]]) bb.add(G.box, M(x, 11.1, 0, 3.6, 2, 6.5), c);   // luggage
+      bb.add(G.box, M(-14, 6.2, -4.6, 3.6, 5, 0.2), "#24382C");
+      bb.add(G.box, M(0, 6.6, 0, 3, 1, 6), "#1E2A22");                                  // driver's box
+      for (const z of [-4.9, 4.9]){ bb.add(G.cyl, M(-17, 3, z, 6, 0.5, 6, 0, Math.PI/2), gold); bb.add(G.cyl, M(-5, 2.4, z, 4.8, 0.5, 4.8, 0, Math.PI/2), gold); }
+      for (const z of [-1.4, 1.4]) bb.add(G.box, M(6, 3.6, z, 16, 0.3, 0.3), "#4A3A2E");
+      horseInto(bb, 7, -2.1); horseInto(bb, 7, 2.1); horseInto(bb, 14.5, -2.1); horseInto(bb, 14.5, 2.1);
+    } else {
+      // a horse-drawn omnibus: red and cream, passengers' bench on the roof
+      bb.add(G.box, M(-11, 5.6, 0, 22, 6, 8.6), "#7A2E2A");
+      bb.add(G.box, M(-11, 6.6, 0, 22.2, 1.8, 8.8), "#3E4650");
+      bb.add(G.box, M(-11, 4.0, 0, 22.3, 1.4, 8.9), "#EDE3CF");
+      bb.add(G.box, M(-11, 8.8, 0, 22.4, 0.5, 9), "#5A2220");
+      bb.add(G.box, M(-11, 10.0, 0, 18, 1.6, 1.4), "#6B4A30");                         // knifeboard seat
+      for (const z of [-4.2, 4.2]) bb.add(G.box, M(-11, 10.2, z, 21, 1.4, 0.15), "#EDE3CF");  // advertising boards
+      bb.add(G.box, M(-14, 5.6, -4.4, 3.4, 5, 0.2), "#5A2220");
+      bb.add(G.box, M(1, 7.5, 0, 2.6, 1, 4), "#3A2A1E");
+      for (const z of [-4.6, 4.6]){ bb.add(G.cyl, M(-18, 2.6, z, 5.2, 0.5, 5.2, 0, Math.PI/2), "#3A2A1E"); bb.add(G.cyl, M(-4, 2.2, z, 4.4, 0.5, 4.4, 0, Math.PI/2), "#3A2A1E"); }
+      for (const z of [-1.2, 1.2]) bb.add(G.box, M(4, 3.6, z, 10, 0.3, 0.3), "#4A3A2E");
+      horseInto(bb, 8, -1.8); horseInto(bb, 8, 1.8);
+    }
+  }
+  if (!IM.car) IM.car = mkInst(cb.geometry(), 120);
   const bus = bb.mesh(true, false); bus.visible = false; scene.add(bus); IM.bus = bus;
 }
 const RM = new T.Matrix4(), IRM = new T.Matrix4(), LM = new T.Matrix4(), WM = new T.Matrix4();
@@ -509,6 +654,7 @@ function leg(x, hipY, rot, c){
 }
 function instrumentRoot(px,py,pz, rx,ry,rz){ L(px,py,pz,rx,ry,rz); IRM.multiplyMatrices(RM, LM); return IRM; }
 const CASES = {
+  cello:    { l:3.8, h:1.4, w:0.8,  c:"#2E2A36" },
   violin:   { l:2.1, h:0.6, w:0.45, c:"#4A2F27" },
   guitar:   { l:2.9, h:1.1, w:0.38, c:"#232326" },
   trumpet:  { l:1.4, h:0.6, w:0.7,  c:"#3A3330" },
@@ -516,10 +662,11 @@ const CASES = {
 };
 // one figure: f = {x, z, yaw, pose, inst, shirt, pants, skin, hair, scale, phase, gown, phone, cloud}
 function figure(f){
-  const t = V.t, sc = (f.scale || 1)*1.55, walk = f.pose === "walk";
+  const t = f.still ? 1.3 : V.t, sc = (f.scale || 1)*1.55, walk = f.pose === "walk";
   const ph = t*9 + f.phase;
   const bob = walk ? Math.abs(Math.sin(ph))*0.13 : 0;
-  const sit = f.pose === "keys" || f.pose === "sit";
+  const seatedPlay = f.pose === "play" && (f.inst === "cello" || f.inst === "harp");
+  const sit = f.pose === "keys" || f.pose === "sit" || seatedPlay;
   _e.set(0, f.yaw, 0, "YXZ"); _q.setFromEuler(_e); _p.set(f.x, FLOOR_Y + (f.elev||0) + bob*sc, f.z); _s.set(sc,sc,sc);
   RM.compose(_p,_q,_s);
   const hipY = sit ? 1.35 : 1.9, shY = hipY + 1.55;
@@ -533,6 +680,14 @@ function figure(f){
   const headDrop = f.pose==="phone" ? 0.12 : 0;
   put("head", RM, L(0, hipY+2.45-headDrop, 0.1+lean*1.4+headDrop, 0,0,0, 0.74,0.74,0.74), f.skin);
   put("hair", RM, L(0, hipY+2.55-headDrop, 0.0+lean*1.4+headDrop, -0.25-headDrop,0,0, 0.8,0.76,0.8), f.hair);
+  if (f.skirt && !f.gown){
+    if (sit) put("skirt", RM, L(0, hipY-0.15, 0.75, -1.2,0,0, 1.0, 2.0, 0.9), shirt);
+    else put("skirt", RM, L(0, (hipY+0.4)/2, 0.02, 0,0,0, 1, hipY+0.4, 1), shirt);
+  }
+  if (f.tophat && !f.gown && (f.scale||1) > 1){
+    put("brim", RM, L(0, hipY+3.08-headDrop, 0.08+lean*1.4, 0,0,0, 1.75, 0.08, 1.75));
+    put("tophat", RM, L(0, hipY+3.6-headDrop, 0.08+lean*1.4, 0,0,0, 1.1, 1.05, 1.1));
+  }
   if (f.gown){
     put("hat", RM, L(0, hipY+3.25, 0.05, 0,0.785,0, 1.6,0.14,1.6));
     put("tassel", RM, L(0.6, hipY+2.95, 0.6, 0,0,0, 0.12,0.6,0.12));
@@ -558,7 +713,10 @@ function figure(f){
     if (inst === "voice"){
       arm(SLx,shY,0, -0.3,shY-0.55,0.7, shirt); arm(SRx,shY,0, 0.3,shY-0.55,0.7, shirt);
       put("folder", RM, L(0, shY-0.5, 0.78, -0.5,0,0, 1.15,0.85,0.1));
-    } else if (inst === "piano"){
+    } else if (inst === "cello"){
+      arm(SLx,shY,0, -0.6,shY+0.4,-0.3, shirt); arm(SRx,shY,0, 0.95,shY-1.5,sw*0.6, shirt);
+      put("case", RM, L(0, hipY+1.2, -0.85, 0.08,0,0, 1.45, 3.9, 0.8), "#2E2A36");
+    } else if (inst === "piano" || inst === "harp"){
       arm(SLx,shY,0, -0.95,shY-1.0,0.35, shirt); arm(SRx,shY,0, 0.95,shY-1.5,sw*0.6, shirt);
       put("folder", RM, L(-1.02, shY-0.75, 0.05, 0,0,0, 0.16,1.2,0.95), "#3D6E8C");
     } else if (inst === "triangle"){
@@ -661,6 +819,31 @@ function figure(f){
       put("tri", RM, L(hx-0.45, hy+0.1, hz, 0,0,Math.PI/2-0.3, 0.06, 1.0, 0.06));
       break;
     }
+    case "cello": {
+      put("benchI", RM, L(0, 0.6, -0.05, 0,0,0, 2.0, 1.2, 1.3));
+      const lean2 = -0.15;
+      put("cBody", RM, L(0, 1.5, 1.2, lean2,0,0, 1.55, 1.3, 0.55));
+      put("cBody", RM, L(0, 2.55, 1.04, lean2,0,0, 1.25, 1.05, 0.55));
+      put("vNeck", RM, L(0, 3.75, 0.86, lean2,0,0, 0.17, 1.7, 0.15));
+      put("vNeck", RM, L(0, 0.35, 1.42, lean2,0,0, 0.08, 0.7, 0.08));
+      arm(SLx,shY,0, -0.22, 3.75, 0.95, shirt);
+      const saw = Math.sin(t*4.5+p)*0.55, hx = 0.35+saw, hy = 2.05, hz = 1.5;
+      arm(SRx,shY,0, hx, hy, hz, shirt);
+      put("bow", RM, L(hx-0.6, hy, hz+0.05, 0, Math.PI/2, 0.12, 0.05, 0.05, 2.4));
+      break;
+    }
+    case "harp": {
+      put("benchI", RM, L(0, 0.6, -0.05, 0,0,0, 2.0, 1.2, 1.3));
+      const R = instrumentRoot(0.12, 0, 0.75, 0, 0, 0);
+      put("harpW", R, L(0, 0.3, 0.45, 0,0,0, 0.7, 0.6, 1.7));                 // base
+      put("harpW", R, L(0, 2.75, 1.15, 0,0,0, 0.34, 4.9, 0.34));              // the pillar
+      put("harpW", R, L(0, 2.55, -0.12, -0.14,0,0, 0.62, 4.3, 0.5));         // soundboard, leaning back to the player
+      put("harpW", R, L(0, 4.95, 0.5, -0.38,0,0, 0.3, 0.5, 1.75));            // the neck
+      for (let i=0;i<5;i++){ const z = 0.05 + i*0.24, top = 4.45 + i*0.12, bot = 0.9 + i*0.05; put("string", R, L(0, (top+bot)/2, z, 0,0,0, 0.04, top-bot, 0.04)); }
+      const pl = Math.sin(t*6+p)*0.15, pr = Math.sin(t*6+p+1.3)*0.15;
+      arm(SLx,shY,0, -0.15, 3.1+pl, 1.1, shirt); arm(SRx,shY,0, 0.4, 2.5+pr, 0.95, shirt);
+      break;
+    }
     case "piano": {
       // seated at a keyboard, bench beneath
       put("benchI", RM, L(0, 0.6, -0.05, 0,0,0, 2.0, 1.2, 1.3));
@@ -688,6 +871,11 @@ function triangleAt(R, s){
   put("tri", R, L(0, -h/2, 0, 0,0,Math.PI/2, 0.07, s, 0.07));
 }
 function phone(x,y,z,tilt){
+  if (TH.books){   // no phones yet: a novel instead
+    put("book", RM, L(x,y,z, tilt,0,0, 0.95,0.7,0.16));
+    put("pages", RM, L(x,y,z+0.04*Math.cos(tilt), tilt,0,0, 0.86,0.64,0.12));
+    return;
+  }
   put("phone", RM, L(x,y,z, tilt,0,0, 0.42,0.7,0.08));
   put("screen", RM, L(x,y,z+0.05*Math.cos(tilt), tilt,0,0, 0.34,0.58,0.02));
 }
@@ -703,8 +891,11 @@ function endInstances(){
 
 /* ── per-figure look ── */
 function lookFor(id){
-  return { shirt: SHIRTS[hash(id*13+1)%SHIRTS.length], pants: PANTS[hash(id*17+2)%PANTS.length],
+  const sh = TH.shirts || SHIRTS, pa = TH.pants || PANTS;
+  const o = { shirt: sh[hash(id*13+1)%sh.length], pants: pa[hash(id*17+2)%pa.length],
            skin: SKINS[hash(id*3)%SKINS.length], hair: HAIRS[hash(id*19+5)%HAIRS.length], phase: (hash(id*5)%628)/100 };
+  if (TH.period){ o.skirt = hash(id*23+7)%2 === 0; o.tophat = !o.skirt && hash(id*31+9)%2 === 0; }
+  return o;
 }
 function facing(o, tx, ty){
   const dx = tx-o.x, dy = ty-o.y;
@@ -723,7 +914,7 @@ function init3D(){
   scene.background = col("#A9B996");
   scene.fog = new T.Fog("#A9B996", 700, 1800);
   camera = new T.PerspectiveCamera(30, 1, 2, 5000);
-  scene.add(new T.HemisphereLight("#F4F6FF", "#6F7A64", 0.56));
+  hemiLight = new T.HemisphereLight("#F4F6FF", "#6F7A64", 0.56); scene.add(hemiLight);
   sun = new T.DirectionalLight("#FFF4E4", 0.74);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -731,6 +922,7 @@ function init3D(){
   sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.4;
   scene.add(sun); scene.add(sun.target);
   sun.position.set(200-220, 420, 380+260); sun.target.position.set(200, 0, 380);
+  applyTheme();
   buildWorld();
   buildInstancing();
   return true;
@@ -761,7 +953,7 @@ function rebuildCampus(){
   campusGroup.add(roomGlow);
   // the next plot: a pale outline with a sign
   nextPlot = null;
-  if (S.rooms < MAX_ROOMS){
+  if (S.rooms < maxRooms()){
     const s = ROOM_SLOTS[S.rooms], g = new T.Group();
     const plane = new T.Mesh(new T.PlaneGeometry(s.w, s.h), new T.MeshBasicMaterial({ color:"#F5EBD3", transparent:true, opacity:0.55, depthWrite:false }));
     plane.rotation.x = -Math.PI/2; plane.position.set(s.x+s.w/2, 0.35, s.y+s.h/2); g.add(plane);
@@ -812,7 +1004,7 @@ V.userCam = false;
 function campusBounds(){
   let x1=124, y1=452, x2=276, y2=652;
   const inc = r => { x1=Math.min(x1,r.x-6); y1=Math.min(y1,r.y-6); x2=Math.max(x2,r.x+r.w+6); y2=Math.max(y2,r.y+r.h+6); };
-  const n = Math.min(S.rooms+1, MAX_ROOMS);
+  const n = Math.min(S.rooms+1, maxRooms());
   for (let i=0;i<n;i++) inc(ROOM_SLOTS[i]);
   if (S.b.hall) inc(HALL);
   if (S.b.dropoff) inc(PARK);
@@ -958,6 +1150,7 @@ cv.addEventListener("wheel", e=>{ e.preventDefault(); takeCamera(); zoomAt(e.cli
 let lastRooms = -1;
 function render(){
   if (!renderer){ renderFallback(); return; }
+  if (V.worldEra !== (S.era||0)){ applyTheme(); buildWorld(); makeVehicles(); V.staticDirty = true; }
   if (V.staticDirty){ rebuildCampus(); V.staticDirty = false; }
   const t = V.t;
   beginInstances();
@@ -1000,6 +1193,16 @@ function render(){
     figure({ x:e.x, z:e.y, yaw, pose, inst: e.inst || null, ...e.look, shirt: e.look.shirt, scale: e.kid ? 1 : 1.14,
              gown: e.look2 === "grad", phone: e.phone, cloud: e.cloud, noKb: pose==="keys", elev: onStage(e) ? 1.6 : 0 });
   }
+  // the legends, in bronze, by the front path
+  S.legends.slice(0, STATUE_SPOTS.length).forEach((l,i)=>{
+    const [x,z] = STATUE_SPOTS[i];
+    figure({ x, z, yaw:0, pose:"play", inst:l.instrument, shirt:"#6E5A3A", pants:"#5E4C30", skin:"#7A6644", hair:"#5A4A30", phase:i*1.7, elev:5.4, scale:1.25, still:true });
+  });
+  // the star teachers: last campus's graduates, back to teach, gowned, in the square
+  S.mentors.slice(0, MENTOR_SPOTS.length).forEach((m,i)=>{
+    const [x,z] = MENTOR_SPOTS[i], lk = lookFor(7000 + hash(m.name.length*131 + i));
+    figure({ x, z, yaw: Math.sin(t*0.4+i)*0.6, pose:"idle", ...lk, gown:true, scale:1.14, skirt:false, tophat:false });
+  });
   // traffic
   for (const car of V.cars) putCar(car.x, car.y, car.dir>0 ? 0 : Math.PI, car.col);
   if (S.b.dropoff){
@@ -1025,8 +1228,9 @@ function render(){
   renderer.render(scene, camera);
   drawOverlay(quitters, ready);
 }
+const MENTOR_SPOTS = [[166,436],[234,436],[200,410]];
 function onStage(a){ return S.b.hall && a.y < HALL.y+22 && a.x > HALL.x && a.x < HALL.x+HALL.w; }
-function putCar(x, y, yaw, c){ L(x, 0.2, y, 0, yaw, 0); put("car", IDENT, LM, c); }
+function putCar(x, y, yaw, c){ L(x, 0.2, y, 0, yaw, 0); put("car", IDENT, LM, c); if (IM.horse) put("horse", IDENT, LM, HORSE_COLS[Math.floor(Math.abs(x*0.37+y))%HORSE_COLS.length]); }
 const IDENT = new T.Matrix4();
 
 /* ── screen-space overlay: labels, stamps, floaters ── */
@@ -1036,7 +1240,7 @@ function drawOverlay(quitters, ready){
   c.setTransform(DPR,0,0,DPR,0,0);
   c.textAlign = "center"; c.textBaseline = "middle";
   // next plot label
-  if (S.rooms < MAX_ROOMS){
+  if (S.rooms < maxRooms()){
     const s = ROOM_SLOTS[S.rooms];
     const [sx,sy] = toScreen(s.x+s.w/2, s.y+s.h/2+4, 9.5);
     const wpx = s.w*V.cam.z;
@@ -1051,6 +1255,22 @@ function drawOverlay(quitters, ready){
       c.font = "600 10px ui-monospace, Menlo, monospace"; c.fillStyle = af ? "#F5D98A" : "#CFC6B4";
       c.fillText(fm$(roomCost()), sx, sy-5);
     }
+  }
+  // names under the statues and over the star teachers, once zoomed in close enough to read
+  if (V.cam.z > 1.6){
+    c.font = "600 10px Charter, Georgia, serif";
+    S.legends.slice(0, STATUE_SPOTS.length).forEach((l,i)=>{
+      const [sx,sy] = toScreen(STATUE_SPOTS[i][0], STATUE_SPOTS[i][1]+3.4, 0.5);
+      const txt = `${l.name} · ${ERAS[l.era||0].label}`, w = c.measureText(txt).width + 10;
+      c.fillStyle = "rgba(32,26,18,.72)"; roundRect(c, sx-w/2, sy, w, 15, 5); c.fill();
+      c.fillStyle = "#E8D29A"; c.fillText(txt, sx, sy+7.5);
+    });
+    S.mentors.slice(0, MENTOR_SPOTS.length).forEach((m,i)=>{
+      const [sx,sy] = toScreen(MENTOR_SPOTS[i][0], MENTOR_SPOTS[i][1], 9);
+      const txt = "★ " + m.name, w = c.measureText(txt).width + 10;
+      c.fillStyle = "rgba(110,78,14,.85)"; roundRect(c, sx-w/2, sy-16, w, 15, 5); c.fill();
+      c.fillStyle = "#FBF3DC"; c.fillText(txt, sx, sy-8.5);
+    });
   }
   // bus badge
   const bxv = busX();
