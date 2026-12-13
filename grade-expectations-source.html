@@ -2916,7 +2916,7 @@ const THEMES = {
     pants:["#2A2A2E","#3A3530","#4A4A50","#2E3240","#5A5048","#26282C"],
     rug:["#8E2520","#2E4A6B","#6B2E4A","#9A7A2E"],
     facades:["#E6D9BF","#DDCFB2","#E9DFCB","#D6C8AC","#E2D2B4"],
-    roofs:["#5E6670","#6A7078","#56606A"],
+    roofs:["#6E767E","#7C848C","#646C76","#5A6672","#808890"],
   },
 };
 let TH = THEMES.modern;
@@ -2974,7 +2974,7 @@ function topiary(b, x, z, s=1){
 }
 
 /* ── the street and the town around the campus ── */
-function townhouse(b, x, z, w, d, h, face, roof, facing, rnd, mansard){
+function townhouse(b, x, z, w, d, h, face, roof, facing, rnd, mansard, lod=false){
   // facing: direction the front faces, as [fx,fz] (one of the axes)
   const [fx,fz] = facing, along = fx === 0;          // front runs along x when it faces ±z
   const sx = along ? w : d, sz = along ? d : w;
@@ -2983,6 +2983,13 @@ function townhouse(b, x, z, w, d, h, face, roof, facing, rnd, mansard){
   // windows on the front face, in rows
   const fx0 = x + fx*(sx/2+0.05), fz0 = z + fz*(sz/2+0.05);
   const cols = Math.max(2, Math.floor(w/4.2)), rows = Math.max(2, Math.floor((h-2)/4));
+  if (lod){
+    // far away: a band of dark windows in one piece, then the roof
+    bx(b, fx0, 2.4, fz0, along?w-1.6:0.2, h-4.4, along?0.2:w-1.6, "#8A8074");
+    if (mansard){ bx(b, x, h+0.6, z, sx-1.2, 5, sz-1.2, roof); }
+    else pitchedRoof(b, { x:x-sx/2, y:z-sz/2, w:sx, h:sz }, h+0.3, 4.5, roof, roof, 0.6);
+    return;
+  }
   for (let r=0;r<rows;r++) for (let c=0;c<cols;c++){
     const off = -w/2 + w*(c+0.5)/cols, y = 2.2 + r*4;
     if (r === 0 && c === Math.floor(cols/2)){ // the front door
@@ -2995,7 +3002,8 @@ function townhouse(b, x, z, w, d, h, face, roof, facing, rnd, mansard){
     // grey mansard: steep sides, a flat top and dormers
     const rh = 5;
     bx(b, x, h+0.6, z, sx-1.2, rh, sz-1.2, roof);
-    bx(b, x, h+0.6+rh, z, sx-3, 0.4, sz-3, "#4A5058");
+    bx(b, x, h+0.6+rh, z, sx-3, 0.4, sz-3, "#8E949A");
+    for (const t of [-0.3, 0.3]) bx(b, x + (along ? t*w : 0), h+0.6+rh, z + (along ? 0 : t*w), 1.6, 2.4, 1.6, "#A0705A");   // chimney stacks
     for (let c=0;c<cols;c++){ const off = -w/2 + w*(c+0.5)/cols; bx(b, fx0 + (along?off:-fx*0.8) - fx*0.4, h+1.6, fz0 + (along?-fz*0.8:off) - fz*0.4, along?1.6:1.4, 2.2, along?1.4:1.6, "#E2D6BE"); }
     // a wrought-iron balcony along the second floor
     bx(b, fx0, 5.8, fz0, along?w-1:0.5, 0.9, along?0.5:w-1, "#2A2A2E");
@@ -3007,7 +3015,10 @@ function townhouse(b, x, z, w, d, h, face, roof, facing, rnd, mansard){
   }
 }
 function pick2(rnd, arr){ return arr[Math.floor(rnd()*arr.length)]; }
-// rows of houses around the site: across the street, behind the library, and down both sides
+// The town around the site: a row of houses facing each side of the campus, then a
+// grid of city blocks out to the fog. Each block is a ring of terraces round a
+// garden court; a few blocks hold landmarks instead (a church, a park, a market;
+// in the 1890s an opera house and a railway station too).
 function townRows(){
   return [
     { x1:-700, x2:1100, z:662, d:20, facing:[0,-1], gap:[186,214] },         // across the street
@@ -3016,16 +3027,126 @@ function townRows(){
     { z1:96,   z2:586,  x:418, d:22, facing:[-1,0] },                         // east
   ];
 }
-function inTown(x, y){
-  for (const r of townRows()){
-    if (r.z !== undefined && y > r.z-r.d/2-4 && y < r.z+r.d/2+4 && x > r.x1 && x < r.x2) return true;
-    if (r.x !== undefined && x > r.x-r.d/2-4 && x < r.x+r.d/2+4 && y > r.z1 && y < r.z2) return true;
+const STREET_W = 14;
+const TOWN_XS = [-541,-417,-293,-169,-45,79,203,327,451,575,699,823,947];        // street centre lines, north–south
+const TOWN_ZS = [-456,-332,-208,-84,40,164,288,412,536,598,690,814,938,1062,1186]; // east–west (598 is the main road's top)
+function townBlocks(){
+  const out = [], mid = { x1:-38, x2:444, z1:47, z2:683 };
+  for (let i=0;i<TOWN_XS.length-1;i++) for (let j=0;j<TOWN_ZS.length-1;j++){
+    const x1 = TOWN_XS[i]+STREET_W/2, x2 = TOWN_XS[i+1]-STREET_W/2;
+    let z1 = TOWN_ZS[j]+STREET_W/2, z2 = TOWN_ZS[j+1]-STREET_W/2;
+    if (TOWN_ZS[j] === 598) continue;                                   // the main road and the row across it
+    if (TOWN_ZS[j+1] === 598) z2 = 591;
+    if (x2 > mid.x1 && x1 < mid.x2 && z2 > mid.z1 && z1 < mid.z2) continue;   // the campus
+    out.push({ x1, x2, z1, z2, i, j });
   }
-  return false;
+  return out;
+}
+// a few blocks hold landmarks; keyed by the block's grid cell
+function landmarkAt(blk){
+  const k = blk.i+","+blk.j, g = TH.id === "grand";
+  const L = g
+    ? { "6,3":"opera", "3,3":"station", "8,6":"park", "1,6":"church", "9,3":"market", "4,11":"park", "7,10":"church" }
+    : { "3,3":"church", "5,3":"park", "8,7":"market", "1,5":"park", "6,10":"church", "10,4":"park" };
+  return L[k] || null;
+}
+function inTown(x, y){ return true; }            // in period eras the town replaces the woods entirely
+function blockRow(b, x1, x2, z, d, facing, rnd, mans, lod, alongX){
+  // a terrace of houses from x1 to x2 (or z1 to z2 when !alongX), front toward `facing`
+  for (let t = x1; t < x2 - 6; ){
+    let w = mans ? 18 + rnd()*8 : 10 + rnd()*8;
+    if (t + w > x2) w = x2 - t;
+    const h = mans ? 19 + rnd()*5 : 10 + rnd()*8;
+    if (alongX) townhouse(b, t+w/2, z, w, d, h, pick2(rnd, TH.facades), pick2(rnd, TH.roofs), facing, rnd, mans, lod);
+    else townhouse(b, z, t+w/2, w, d, h, pick2(rnd, TH.facades), pick2(rnd, TH.roofs), facing, rnd, mans, lod);
+    t += w;
+  }
+}
+function cityBlock(b, blk, rnd, lod){
+  const { x1, x2, z1, z2 } = blk, mans = TH.id === "grand", d = mans ? 20 : 16;
+  const lm = landmarkAt(blk);
+  bx(b, (x1+x2)/2, 0, (z1+z2)/2, x2-x1, 0.3, z2-z1, lm === "park" ? "#9DAE84" : lm ? "#B5AD96" : "#A3A787");
+  if (lm) return landmark(b, lm, blk, rnd);
+  blockRow(b, x1, x2, z2-d/2, d, [0,1], rnd, mans, lod, true);           // south side, facing the street below
+  blockRow(b, x1, x2, z1+d/2, d, [0,-1], rnd, mans, lod, true);          // north side
+  if (z2-z1 > 2*d+6){
+    blockRow(b, z1+d, z2-d, x1+d/2, d, [-1,0], rnd, mans, lod, false);   // west side
+    blockRow(b, z1+d, z2-d, x2-d/2, d, [1,0], rnd, mans, lod, false);    // east side
+    // a garden court in the middle
+    if (!lod) for (let k=0;k<4;k++) tree(b, { x:x1+d+6+rnd()*(x2-x1-2*d-12), y:z1+d+6+rnd()*Math.max(1,z2-z1-2*d-12), r:3.4+rnd()*1.5, v:rnd(), k:rnd()*0.6 }, false);
+  }
+}
+function landmark(b, kind, blk, rnd){
+  const cx = (blk.x1+blk.x2)/2, cz = (blk.z1+blk.z2)/2, W = blk.x2-blk.x1, D = blk.z2-blk.z1;
+  const stone = TH.id === "grand" ? "#E6DCC6" : "#D6CAB0", slate = TH.id === "grand" ? "#5E6670" : "#4F5866";
+  if (kind === "church"){
+    // a nave with a pitched roof, a tower and a spire at the west end
+    const nave = { x:cx-30, y:cz-12, w:66, h:24 };
+    bx(b, cx+3, 0, cz, 66, 16, 24, stone);
+    pitchedRoof(b, nave, 16, 10, slate, slate, 1);
+    for (let x=nave.x+10; x<nave.x+nave.w-6; x+=10) for (const z of [cz-12.1, cz+12.1]) bx(b, x, 5, z, 3, 8, 0.3, "#3E4650");
+    bx(b, cx-34, 0, cz, 14, 40, 14, stone);
+    bx(b, cx-34, 40, cz, 15, 1.2, 15, "#BDB29C");
+    b.add(G.cone4, M(cx-34, 41.2+13, cz, 15, 26, 15, Math.PI/4), TH.id === "grand" ? "#6E8F7E" : slate);
+    bx(b, cx-34, 28, cz+7.1, 5, 5, 0.3, "#F2E8CF"); bx(b, cx-34, 30.3, cz+7.3, 0.4, 2.2, 0.1, PAL.ink);   // clock
+    for (let k=0;k<6;k++) tree(b, { x:blk.x1+6+rnd()*(W-12), y: rnd()<0.5 ? blk.z1+5+rnd()*6 : blk.z2-5-rnd()*6, r:3.6+rnd()*1.4, v:rnd(), k:0.3 }, false);
+  } else if (kind === "park"){
+    // trees round a bandstand, crossed by gravel paths
+    bx(b, cx, 0.3, cz, W-8, 0.1, 5, "#D6CCB4"); bx(b, cx, 0.3, cz, 5, 0.1, D-8, "#D6CCB4");
+    b.add(G.cyl6, M(cx, 1.2, cz, 18, 1.6, 18), stone);
+    for (let k=0;k<6;k++){ const a = k/6*Math.PI*2; bx(b, cx+Math.sin(a)*8, 2, cz+Math.cos(a)*8, 0.6, 7, 0.6, "#2A2A2E"); }
+    b.add(G.cone6, M(cx, 11, cz, 22, 5, 22), TH.id === "grand" ? "#6E8F7E" : "#7A2E2A");
+    for (let k=0;k<16;k++){
+      const x = blk.x1+8+rnd()*(W-16), z = blk.z1+8+rnd()*(D-16);
+      if (Math.abs(x-cx) < 16 && Math.abs(z-cz) < 16) continue;
+      if (Math.abs(x-cx) < 5 || Math.abs(z-cz) < 5) continue;
+      tree(b, { x, y:z, r:4+rnd()*2.5, v:rnd(), k:rnd() }, false);
+    }
+    for (const [dx,dz] of [[-14,0],[14,0],[0,-14],[0,14]]) bx(b, cx+dx, 0.3, cz+dz, Math.abs(dz)?5:1.2, 1.2, Math.abs(dz)?1.2:5, "#6B4A30");
+  } else if (kind === "market"){
+    // a paved square with a fountain and rows of striped stalls
+    bx(b, cx, 0.3, cz, W-4, 0.12, D-4, "#C9BEA6");
+    b.add(G.cyl, M(cx, 1, cz, 14, 1.4, 14), "#CFC6B4"); b.add(G.cyl, M(cx, 1.5, cz, 12, 0.6, 12), "#8FB0B4"); urn(b, cx, 1.6, cz, 1.6, "#CFC6B4");
+    const awn = ["#7A2E2A","#E6DCC6","#2F4A3A","#A87B1F","#3B4A6B"];
+    for (let r=0;r<3;r++) for (let c=0;c<6;c++){
+      const x = blk.x1+12+c*((W-24)/5), z = blk.z1+14+r*((D-28)/2);
+      if (Math.abs(x-cx) < 14 && Math.abs(z-cz) < 14) continue;
+      bx(b, x, 0.4, z, 7, 2.2, 4, "#8A6A3A");
+      for (const ox of [-3.2,3.2]) bx(b, x+ox, 0.4, z-1.8, 0.3, 4.4, 0.3, "#4A3A2E");
+      b.add(G.box, M(x, 5, z, 8, 0.3, 5.5, 0, -0.25), pick2(rnd, awn));
+    }
+    blockRow(b, blk.x1, blk.x2, blk.z1+8, 16, [0,-1], rnd, TH.id === "grand", true, true);
+  } else if (kind === "opera"){
+    // a grand theatre: a columned front, a long hall and a copper dome
+    bx(b, cx, 0, cz+6, W-16, 24, D-40, stone);
+    bx(b, cx, 24, cz+6, W-14, 2, D-38, "#C9BEA6");
+    for (let k=0;k<8;k++) column(b, cx-(W-28)/2 + k*(W-28)/7, cz+6+(D-40)/2+4, 14, 1.1, stone);
+    bx(b, cx, 15.2, cz+6+(D-40)/2+4, W-24, 3, 4, stone);
+    b.add(G.cyl, M(cx, 30, cz+2, 30, 10, 30), stone);
+    b.add(G.ico1, M(cx, 36, cz+2, 16, 12, 16), "#6E8F7E");
+    urn(b, cx, 47.5, cz+2, 1.6, PAL.brass);
+    bx(b, cx, 0.3, cz+6+(D-40)/2+12, W-10, 0.4, 10, "#D6CCB4");
+    for (const x of [blk.x1+6, blk.x2-6]) for (let z=blk.z1+8; z<blk.z2-4; z+=16) planeTree(b, x, z, 0.8);
+  } else if (kind === "station"){
+    // a terminus: a stone front with a clock tower and a glass train shed behind
+    bx(b, cx, 0, blk.z2-12, W-8, 18, 16, stone);
+    for (let x=blk.x1+12; x<blk.x2-8; x+=9) bx(b, x, 4, blk.z2-3.9, 3.4, 9, 0.3, "#3E4650");
+    bx(b, cx, 0, blk.z2-14, 14, 36, 14, stone);
+    bx(b, cx, 26, blk.z2-6.9, 7, 7, 0.3, "#F2E8CF"); bx(b, cx, 28.8, blk.z2-6.7, 0.4, 2.8, 0.1, PAL.ink);
+    b.add(G.cone4, M(cx, 36+5, blk.z2-14, 15, 10, 15, Math.PI/4), "#5E6670");
+    const shedD = D-30, sz = blk.z1 + shedD/2 + 4;
+    for (let x=blk.x1+10; x<blk.x2-8; x+=24){
+      const shed = new T.CylinderGeometry(1, 1, 1, 14, 1, true, -Math.PI/2, Math.PI);
+      b.add(shed, M(x+12, 6, sz, 11, shedD, 9, 0, Math.PI/2), "#9AA8AC");
+    }
+    for (let x=blk.x1+12; x<blk.x2-8; x+=12) bx(b, x, 0.3, sz, 1.2, 0.2, shedD, "#4A4844");   // rails
+  }
 }
 function buildTown(group){
   const rnd = mulberry32(TH.id === "grand" ? 4242 : 1830), mans = TH.id === "grand";
   const chunks = new Map(), at = (x,z)=>{ const k = Math.floor(x/240)+","+Math.floor(z/240); if (!chunks.has(k)) chunks.set(k, new Batch()); return chunks.get(k); };
+  const farChunks = new Map(), atFar = (x,z)=>{ const k = Math.floor(x/240)+","+Math.floor(z/240); if (!farChunks.has(k)) farChunks.set(k, new Batch()); return farChunks.get(k); };
+  // the rows facing the campus
   for (const r of townRows()){
     if (r.z !== undefined){
       for (let x = r.x1; x < r.x2; ){
@@ -3044,7 +3165,26 @@ function buildTown(group){
       }
     }
   }
+  // the streets between the blocks, with pavements
+  const X1 = TOWN_XS[0], X2 = TOWN_XS[TOWN_XS.length-1], Z1 = TOWN_ZS[0], Z2 = TOWN_ZS[TOWN_ZS.length-1];
+  for (const x of TOWN_XS){
+    const segs = x > -38 && x < 444 ? [[Z1, 47], [683, Z2]] : [[Z1, 598], [638, Z2]];
+    for (const [a,c] of segs){ bx(atFar(x, (a+c)/2), x, 0, (a+c)/2, STREET_W, 0.16, c-a, PAL.road); for (const dx of [-STREET_W/2-1.2, STREET_W/2+1.2]) bx(atFar(x,(a+c)/2), x+dx, 0, (a+c)/2, 2.4, 0.3, c-a, PAL.footpath); }
+  }
+  for (const z of TOWN_ZS){
+    if (z === 598) continue;
+    const segs = z > 47 && z < 683 ? [[X1, -38], [444, X2]] : [[X1, X2]];
+    for (const [a,c] of segs) bx(atFar((a+c)/2, z), (a+c)/2, 0, z, c-a, 0.17, STREET_W, PAL.road);
+  }
+  // the blocks: full detail near the campus, simpler further out
+  for (const blk of townBlocks()){
+    const cx = (blk.x1+blk.x2)/2, cz = (blk.z1+blk.z2)/2;
+    const gap = Math.max(cx < 0 ? -cx : cx > 400 ? cx-400 : 0, cz < 100 ? 100-cz : cz > 600 ? cz-600 : 0);
+    cityBlock(gap > 150 ? atFar(cx, cz) : at(cx, cz), blk, rnd, gap > 150);
+  }
+  // only the nearby town casts shadows (the sun's shadow box never reaches further)
   for (const fb of chunks.values()){ const m = fb.mesh(true, true); m.geometry.computeBoundingSphere(); group.add(m); }
+  for (const fb of farChunks.values()){ const m = fb.mesh(false, true); m.geometry.computeBoundingSphere(); group.add(m); }
 }
 function buildEraStreet(b){
   // cobbles: the road in faint stripes, no painted lines

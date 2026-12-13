@@ -38,7 +38,8 @@ with no external assets (Three.js is inlined), so it runs unchanged on GitHub Pa
 - `src/logic.js` — game rules only (runs headless with `?sim`).
 - `src/view-shared.js` — people, traffic, the bus, floaters, sound, event handling.
 - `src/view3d.js` — the Three.js renderer, camera and gestures.
-- `src/view-eras.js` — how each era looks: themes, period buildings, the town.
+- `src/view-eras.js` — how each era looks: themes, period buildings, and the town of
+  city blocks and landmarks that surrounds the campus in each era.
 - `src/ui.js` — HUD, sheets, controls, boot and the main loop.
 - `vendor/three.min.js` — Three.js r149 (MIT, licence alongside).
 - `build.js` — builds `index.html` from the source, pulling the reused text
