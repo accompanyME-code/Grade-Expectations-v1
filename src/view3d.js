@@ -249,7 +249,29 @@ function buildStudio(b, slot){
   for (let j=0;j<4;j++) bx(b, slot.x+slot.w-3.5, FLOOR_Y+1+j*1.3, slot.y+6, 2.5, 0.9, 8, TH.period ? ["#6B2E2A","#2E3A4E","#5A4A2E","#3A4A3A"][j] : POSTERS[j]);
   b.add(G.ico, M(slot.x+4, FLOOR_Y+2.6, slot.y+slot.h-5, 3.6, 3.2, 3.6), "#5E8A68");
   bx(b, slot.x+4, FLOOR_Y, slot.y+slot.h-5, 2.4, 1.6, 2.4, "#B07A52");
+  if (TH.period) for (const [x,z] of SALON_SEATS){                                    // gilt chairs for the salon's audience
+    const yaw = Math.atan2(SALON_PIANO[0]-x, SALON_PIANO[1]-z);
+    b.add(G.box, M(x, FLOOR_Y+0.8, z, 2.4, 1.6, 2.4, yaw), "#7A2E3A");
+    b.add(G.box, M(x-Math.sin(yaw)*1.2, FLOOR_Y+2.8, z-Math.cos(yaw)*1.2, 2.4, 2.4, 0.4, yaw), "#C99A2E");
+  }
   wallsFor(b, slot, [{ side:"L", at: slot.door[1] }]);
+}
+const SALON_PIANO = [238,510];
+const SALON_SEATS = [[199,520],[201,530],[208,537],[217,540],[227,540],[210,527],[220,529],[230,531]];
+// the Registrar's Office: one waiting family per enquiry. The Salon: listeners gather for a masterclass.
+function drawFrontRooms(t){
+  if (!TH.period) return;
+  figure({ x:152.6, z:503, yaw:Math.PI/2, pose:"idle", ...lookFor(9001), shirt:"#24303F", skirt:false, tophat:false });
+  const n = Math.min(8, Math.floor(S.enq));
+  for (let i=0;i<n;i++){
+    const x = 162.5 + (i%4)*5.4, z = i < 4 ? 500 : 513;
+    figure({ x, z, yaw:-Math.PI/2, pose:"idle", ...lookFor(9100+i), scale:1.05 });
+    figure({ x:x+1, z:z+3.2, yaw:-Math.PI/2, pose:"idle", ...lookFor(9200+i), scale:0.7, tophat:false });
+  }
+  if (t < (V.masterUntil||0)){
+    figure({ x:229, z:499, yaw:-0.6, pose:"idle", ...lookFor(9002), gown:true, skirt:false, tophat:false, scale:1.2 });
+    SALON_SEATS.forEach(([x,z],i)=>figure({ x, z, yaw:Math.atan2(SALON_PIANO[0]-x, SALON_PIANO[1]-z), pose:"sit", ...lookFor(9300+i), tophat:false, scale:0.85 }));
+  }
 }
 // the corridor floor and end walls of each wing, under whichever cells are built
 function buildCorridors(b){
@@ -297,6 +319,11 @@ function buildHouse(b){
   bx(b, 157, FLOOR_Y+3.0, 503, 4.0, 0.3, 21, TH.period ? "#4A3020" : "#7A5A2A");
   if (TH.period){ bx(b, 157, FLOOR_Y+3.3, 498, 0.6, 1.2, 0.6, "#F2E8CF"); bx(b, 157, FLOOR_Y+4.5, 498, 0.5, 0.5, 0.5, "#FFD27A"); bx(b, 157, FLOOR_Y+3.3, 508, 1.6, 0.2, 2.2, "#E9E2D0"); }
   bx(b, 172, FLOOR_Y, 527, 12, 0.08, 12, PAL.red);                         // rug
+  if (TH.period){                                                           // the registrar's pigeonholes and queue runner
+    bx(b, 151.6, FLOOR_Y, 488, 2, 7, 12, "#6B4630");
+    for (let j=0;j<3;j++) for (let k=0;k<4;k++) bx(b, 152.7, FLOOR_Y+1+j*2, 483.5+k*3, 0.2, 1.4, 2.2, "#E9E2D0");
+    bx(b, 170, FLOOR_Y, 507, 22, 0.07, 6, "#2F4A3A");
+  }
   bx(b, 183, FLOOR_Y, 480, 4, 5, 4, "#B07A52"); b.add(G.ico, M(183, FLOOR_Y+6.5, 480, 4, 4, 4), "#5E8A68");
   for (const z of [520,532]) bx(b, 186, FLOOR_Y, z, 4, 1.7, 9, "#7A5B4F");   // waiting chairs
   wallsFor(b, r, [{ side:"B", at:170, gap:8 }, { side:"T", at:170, gap:8 }, { side:"R", at:508 }]);
@@ -344,6 +371,7 @@ function buildPark(b){
   }
 }
 function buildLibrary(b){
+  if (TH.period) return buildPeriodLibrary(b);
   const r = LIB, H = 8.5;
   slab(b, r, 0, FLOOR_Y, "#D9C8A6");
   wallsFor(b, r, [{ side:"B", at:200, gap:6 }], H, "#D8C3A0", "#6E5A44");
@@ -363,6 +391,67 @@ function buildLibrary(b){
   // the more levels, the more shelves visible through the door… and a sign
   bx(b, 200, H-1.6, r.y+r.h+0.8, 20, 2.2, 0.3, PAL.ink);
   bx(b, 200, H-1.2, r.y+r.h+0.98, 17, 1.4, 0.1, PAL.brass);
+}
+// the back building in period dress, the showpiece of each era:
+// 1830s neoclassical (pale stone, portico, domed cupola), 1890s Victorian (red brick, mansard, clock tower)
+function buildPeriodLibrary(b){
+  const r = LIB, salon = TH.id === "salon", cx = r.x+r.w/2, front = r.y+r.h, H = 13;
+  const wall = salon ? "#E8DDC2" : "#A4503C", trim = salon ? "#FAF3E0" : "#E9D9B8", glass = "#35434F";
+  const roof = salon ? "#56606E" : "#5F917C", dome = salon ? "#6F8F86" : "#4F7D6A";
+  const gable = (x, y, zz, w, h, d, hex, n=8)=>{ for (let i=0;i<n;i++) bx(b, x, y+i*h/n, zz, w*(1-i/n), h/n, d, hex); };
+  slab(b, r, 0, FLOOR_Y, "#D9C8A6");
+  bx(b, cx, 0, r.y+r.h/2, r.w, H, r.h, wall);
+  bx(b, cx, 0, r.y+r.h/2, r.w+1.2, 1.8, r.h+1.2, "#B9AE98");                 // plinth
+  for (const y of [6.8, H-0.6]) bx(b, cx, y, r.y+r.h/2, r.w+1.4, 0.7, r.h+1.4, trim);   // string course, cornice
+  // two storeys of evenly spaced sash windows
+  for (let i=1;i<=6;i++) for (const d of [-1,1]){
+    const x = cx + d*(18+i*8.8);
+    if (x < r.x+3 || x > r.x+r.w-3) continue;
+    for (const [y,h] of [[2.4,3.6],[8,3.4]]){
+      bx(b, x, y-0.4, front+0.1, 4.6, h+0.8, 0.3, trim);
+      bx(b, x, y, front+0.3, 3.6, h, 0.2, glass);
+      bx(b, x, y, front+0.45, 0.25, h, 0.1, trim); bx(b, x, y+h/2, front+0.45, 3.6, 0.25, 0.1, trim);
+    }
+  }
+  // roof: stepped pitch in slate (1830s) or a steep copper mansard (1890s)
+  const tiers = salon ? 6 : 5, rise = salon ? 0.8 : 1.3;
+  for (let i=0;i<tiers;i++) bx(b, cx, H+0.1+i*rise, r.y+r.h/2, r.w-i*(salon?3:2.4), rise, r.h-i*(salon?6.6:4), roof);
+  if (!salon) for (let x=r.x+12; x<r.x+r.w-8; x+=17) if (Math.abs(x-cx) > 26){ bx(b, x, H+0.4, front-1.6, 4, 3.4, 3, trim); bx(b, x, H+1, front, 2.4, 2.2, 0.2, glass); gable(x, H+3.8, front-1.6, 4.6, 1.6, 3.2, roof, 4); }
+  for (const x of [r.x+6, r.x+r.w-6]) bx(b, x, H, r.y+r.h/2, 4, salon?7:10, 5, salon ? "#C9BEA6" : "#8A3F30");   // chimneys
+  // central portico
+  const pz = front+4.6;
+  bx(b, cx, 0, front+3, 36, 1.8, 6.4, "#D6CAB2");
+  if (salon) for (let k=0;k<3;k++) bx(b, cx, 0, front+6.6+k*1.1, 30-k*2, 1.4-k*0.45, 1.1, "#CFC3AA");      // steps
+  bx(b, cx, 1.8, front+0.2, 4.4, 6, 0.4, "#4A3020");                                            // front door
+  for (let i=0;i<6;i++) column(b, cx-15+i*6, pz, H-2.6, 1.05);
+  bx(b, cx, H-0.8, front+2.8, 35, 1.8, 6, trim);
+  gable(cx, H+1, front+3.4, 36, 6.4, 4.6, trim);
+  gable(cx, H+1.7, front+5.75, 28, 4.4, 0.2, salon ? "#D8C9A6" : "#A4503C");
+  // cupola (1830s) or clock tower (1890s), with a clock facing the courtyard
+  const base = H+4, th = salon ? 11 : 17, cz = r.y+r.h/2+6;
+  bx(b, cx, base, cz, 13, th, 13, wall);
+  bx(b, cx, base+th, cz, 15, 1, 15, trim);
+  const cy = base+th-3.4;
+  b.add(G.ico, M(cx, cy, cz+6.6, 6.4, 6.4, 0.8), PAL.brass);
+  b.add(G.ico, M(cx, cy, cz+6.9, 5.2, 5.2, 0.8), "#FBF6E8");
+  bx(b, cx, cy, cz+7.4, 0.35, 2, 0.15, PAL.ink); bx(b, cx+0.7, cy-0.15, cz+7.4, 1.5, 0.35, 0.15, PAL.ink);
+  if (salon){
+    [14,13.4,12,9.8,6.6].forEach((w,i)=>b.add(G.cyl, M(cx, base+th+1.7+i*1.4, cz, w, 1.4, w), dome));
+    bx(b, cx, base+th+8, cz, 2.4, 2.6, 2.4, trim); b.add(G.ico, M(cx, base+th+11.6, cz, 2.4, 2.4, 2.4), PAL.brass);
+  } else {
+    gable(cx, base+th+1, cz, 14, 11, 14, dome, 10);
+    bx(b, cx, base+th+11.5, cz, 0.6, 5, 0.6, PAL.brass);
+  }
+  if (salon){
+    // formal approach: gravel walk, clipped hedging and lamps down to the courtyard path
+    const z0 = front+9, z1 = 202;
+    bx(b, cx, 0.1, (z0+z1)/2, 18, 0.25, z1-z0, "#D8CCAE");
+    for (const d of [-1,1]){
+      bx(b, cx+d*19, 0, (z0+z1)/2, 16, 1.4, z1-z0-6, "#5F7F52");
+      bx(b, cx+d*19, 1.4, (z0+z1)/2, 11, 0.5, z1-z0-11, "#86A06A");
+      for (const zz of [z0+3, z1-5]){ bx(b, cx+d*10, 0, zz, 0.5, 6, 0.5, "#2A2A2E"); bx(b, cx+d*10, 6, zz, 1.4, 1.5, 1.4, "#FFD27A"); }
+    }
+  }
 }
 function buildShed(b){
   const r = SHED, H = 5;
@@ -449,7 +538,11 @@ function buildEraCampus(b){
   buildStudio(b, ROOM_SLOTS[0]);
   for (let i=1;i<MAX_ROOMS;i++){
     if (i < S.rooms) buildCell(b, ROOM_SLOTS[i], i);
-    else if (i !== S.rooms) for (const t of SLOT_TREES[i]) tree(b, t);
+    else if (i !== S.rooms) for (const t of SLOT_TREES[i]){
+      // keep the view of the back building open in the 1830s
+      if (TH.id === "salon" && S.b.library && t.y < 205 && t.x > 150 && t.x < 250) continue;
+      tree(b, t);
+    }
   }
   buildCorridors(b);
   buildHouse(b);
@@ -1249,6 +1342,7 @@ function render(){
     const [x,z] = MENTOR_SPOTS[i], lk = lookFor(7000 + hash(m.name.length*131 + i));
     figure({ x, z, yaw: Math.sin(t*0.4+i)*0.6, pose:"idle", ...lk, gown:true, scale:1.14, skirt:false, tophat:false });
   });
+  drawFrontRooms(t);
   // traffic
   for (const car of V.cars) putCar(car.x, car.y, car.dir>0 ? 0 : Math.PI, car.col);
   if (S.b.dropoff){
@@ -1284,6 +1378,14 @@ function drawOverlay(quitters, ready){
   const c = octx;
   c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,ov.width,ov.height);
   c.setTransform(DPR,0,0,DPR,0,0);
+  if (TH.period){                                                           // name the two front rooms
+    c.save(); c.setTransform(DPR,0,0,DPR,0,0); c.font = "600 11px Georgia, serif"; c.textAlign = "center";
+    for (const [name,x,y] of [["Registrar",168,541],["Salon",220,548]]){
+      const p = toScreen(x, y), px = Array.isArray(p) ? p[0] : p.x, py = Array.isArray(p) ? p[1] : p.y, w = c.measureText(name).width+12;
+      c.fillStyle = "rgba(43,33,24,0.82)"; c.fillRect(px-w/2, py-9, w, 17); c.fillStyle = "#F2E8CF"; c.fillText(name, px, py+3.5);
+    }
+    c.restore();
+  }
   c.textAlign = "center"; c.textBaseline = "middle";
   // next plot label
   if (S.rooms < maxRooms()){

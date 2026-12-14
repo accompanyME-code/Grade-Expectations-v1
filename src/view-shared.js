@@ -339,6 +339,7 @@ function onGameEvent(type, d){
       sndArp([330,392,494]); break;
     }
     case "masterclass": {
+      V.masterUntil = V.t + 9;
       S.students.slice(0, 60).forEach((st,i)=>{ const s = ROOM_SLOTS[st.room]; if (s) setTimeout(()=>noteBurst(s.x+s.w/2, s.y+s.h/2, "#A87B1F"), i*25); });
       sndArp([392,494]); break;
     }
