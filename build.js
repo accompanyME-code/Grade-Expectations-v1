@@ -16,7 +16,7 @@ const DATA = old.match(/const DATA = \{[\s\S]*?\n\};/)[0];
 const INSTRUMENTS = old.match(/const INSTRUMENTS = \[[\s\S]*?\n\];/)[0];
 const CLEF = old.match(/class="staff-clef"[^>]*d="([^"]+)"/)[1];
 
-const js = ["src/logic.js", "src/view-shared.js", "src/view3d.js", "src/view-eras.js", "src/ui.js"].map(R).join("\n")
+const js = ["src/logic.js", "src/view-shared.js", "src/view3d.js", "src/view-eras.js", "src/view-later.js", "src/ui.js"].map(R).join("\n")
   .replace("/*@@DATA@@*/", () => DATA)
   .replace("/*@@INSTRUMENTS@@*/", () => INSTRUMENTS);
 const three = R("vendor/three.min.js");

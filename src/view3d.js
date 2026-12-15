@@ -345,7 +345,7 @@ function buildHall(b){
   bx(b, STAGE[0], FLOOR_Y, HALL.y+22.6, 6, 0.8, 1.4, "#4A3628");                       // steps up to the stage
   for (let i=0;i<HALL_COLS*HALL_ROWS;i++){                                            // chairs facing the stage
     const [x,z] = hallSeat(i);
-    const seat = salon ? "#7A2E3A" : gild ? "#8E2520" : "#7A2E2A", back = salon ? "#B08A3E" : gild ? "#C99A2E" : "#7A2E2A";
+    const seat = TH.seat ? TH.seat[0] : salon ? "#7A2E3A" : gild ? "#8E2520" : "#7A2E2A", back = TH.seat ? TH.seat[1] : salon ? "#B08A3E" : gild ? "#C99A2E" : "#7A2E2A";
     bx(b, x, FLOOR_Y, z+0.5, 2.6, 1.9, 2.2, seat);
     bx(b, x, FLOOR_Y+1.9, z+1.5, 2.6, 2.4, 0.4, back);
   }
@@ -487,6 +487,7 @@ function buildFountain(b){
 function buildCampus(){
   const b = new Batch();
   if (TH.period) return buildEraCampus(b);
+  if (TH.later) return buildLaterCampus(b);
   // lawn, hedges, gate
   bx(b, 200, 0, 346, 384, 0.12, 492, PAL.lawn);
   const hedge = (x,z,lx,lz)=>{ bx(b, x, 0, z, lx, 2.6, lz, PAL.hedge); bx(b, x, 2.6, z, lx-0.4, 0.5, lz-0.4, PAL.hedgeTop); };
@@ -567,32 +568,35 @@ function buildWorld(){
   if (worldGroup){ scene.remove(worldGroup); disposeTree(worldGroup); }
   worldGroup = new T.Group(); worldGroup.name = "world";
   const b = new Batch();
-  bx(b, 200, -0.4, 400, 3200, 0.4, 3200, PAL.ground);
+  if (TH.cloud) bx(b, 200, -140, 400, 3200, 0.4, 3200, PAL.ground);
+  else bx(b, 200, -0.4, 400, 3200, 0.4, 3200, PAL.ground);
   bx(b, 200, 0, 618, 3200, 0.18, ROAD.y2-ROAD.y1, PAL.road);
   bx(b, 200, 0, 592, 3200, 0.35, 12, PAL.footpath);
   bx(b, 200, 0, 643, 3200, 0.35, 10, PAL.footpath);
   bx(b, 200, 0.35, 597.8, 3200, 0.06, 0.6, PAL.kerb);
   bx(b, 200, 0.35, 638.2, 3200, 0.06, 0.6, PAL.kerb);
   if (TH.period) buildEraStreet(b);
+  else if (TH.later) laterStreet(b);
   else {
   for (let x=-1400; x<1800; x+=13) if (Math.abs(x-200) > 14) bx(b, x, 0.18, 618, 7, 0.03, 0.7, PAL.line);
   for (let i=0;i<7;i++) bx(b, 200, 0.18, 601.5+i*5.3, 14, 0.03, 2.6, PAL.line);   // zebra crossing
   bx(b, BUS_PARK_X, 0.18, 600.5, 56, 0.03, 0.6, "#E9C75F");
   }
   // street lamps
-  if (!TH.period) for (let x=-600; x<1000; x+=46){
+  if (!TH.period && !TH.later) for (let x=-600; x<1000; x+=46){
     if (Math.abs(x-200) < 20) continue;
     bx(b, x, 0.35, 588.5, 0.5, 11, 0.5, "#3E3A36");
     bx(b, x, 11.3, 590, 0.4, 0.4, 3.2, "#3E3A36");
     bx(b, x, 10.8, 591.4, 1.4, 0.5, 1.4, "#F3E2B0");
   }
-  const world = b.mesh(TH.period, true);
+  const world = b.mesh(TH.period || !!TH.later, true);
   worldGroup.add(world);
-  if (TH.period) buildTown(worldGroup);
+  if (TH.period || TH.town) buildTown(worldGroup);
+  if (TH.cloud) buildCloudWorld(worldGroup);
   // forest in chunks so off-screen chunks are culled
   const chunks = new Map();
   for (const t of FOREST){
-    if (TH.period && inTown(t.x, t.y)) continue;
+    if ((TH.period || TH.town || TH.cloud) && inTown(t.x, t.y)) continue;
     const k = Math.floor(t.x/320)+","+Math.floor(t.y/320);
     if (!chunks.has(k)) chunks.set(k, new Batch());
     tree(chunks.get(k), t);
@@ -662,6 +666,10 @@ function buildInstancing(){
   mkIM("pages", box, "#F2EAD6", MAXF);
   // cello and harp
   mkIM("cBody", cylZ, "#7A3B22", 300);
+  mkIM("clar", tube, "#1E1E24", 600);
+  mkIM("eBody", box, "#fff", 300, true);
+  mkIM("drum", new T.CylinderGeometry(0.5, 0.5, 1, 12), "#fff", 1000, true);
+  mkIM("cymbal", new T.CylinderGeometry(0.5, 0.5, 1, 12), "#D8B040", 500);
   mkIM("harpW", box, "#B8902E", 1200);
   mkIM("string", box, "#F2E8CF", 1200);
   makeVehicles();
@@ -684,7 +692,8 @@ function makeVehicles(){
     m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.setColorAt(0, col("#fff")); m.castShadow = true; m.frustumCulled = false; m.count = 0;
     m.userData.n = 0; m.userData.pc = true; scene.add(m); return m; };
   const cb = new Batch(), bb = new Batch();
-  if (!TH.period){
+  if (TH.later) laterVehicles(cb, bb);
+  else if (!TH.period){
     cb.add(G.box, M(0, 1.6, 0, 11, 2.4, 5.6), "#FFFFFF");
     cb.add(G.box, M(-0.6, 3.6, 0, 6, 1.7, 5.0), "#EDEDED");
     cb.add(G.box, M(-0.6, 3.6, 0, 6.15, 1.1, 5.1), "#5A6670");
@@ -772,13 +781,18 @@ const CASES = {
   guitar:   { l:2.9, h:1.1, w:0.38, c:"#232326" },
   trumpet:  { l:1.4, h:0.6, w:0.7,  c:"#3A3330" },
   saxophone:{ l:2.0, h:0.75,w:0.7,  c:"#2B2B36" },
+  clarinet: { l:1.5, h:0.45,w:0.5,  c:"#1E1E24" },
+  electric: { l:2.9, h:1.0, w:0.34, c:"#1A1A1C" },
+  drums:    { l:1.5, h:1.1, w:0.45, c:"#3A3A3A" },      // the stick bag; the kit lives in the room
+  theremin: { l:1.7, h:1.0, w:0.6,  c:"#6B4A30" },
 };
+const E_GUITAR = ["#B83A3A","#1E1E22","#E8E0CC","#2E5E9E","#D0A02E"], DRUM_SHELL = ["#8E2520","#2E4A7A","#E8E0CC","#1E1E22"];
 // one figure: f = {x, z, yaw, pose, inst, shirt, pants, skin, hair, scale, phase, gown, phone, cloud}
 function figure(f){
   const t = f.still ? 1.3 : V.t, sc = (f.scale || 1)*1.55, walk = f.pose === "walk";
   const ph = t*9 + f.phase;
   const bob = walk ? Math.abs(Math.sin(ph))*0.13 : 0;
-  const seatedPlay = f.pose === "play" && (f.inst === "cello" || f.inst === "harp");
+  const seatedPlay = f.pose === "play" && (f.inst === "cello" || f.inst === "harp" || f.inst === "drums");
   const sit = f.pose === "keys" || f.pose === "sit" || seatedPlay;
   _e.set(0, f.yaw, 0, "YXZ"); _q.setFromEuler(_e); _p.set(f.x, FLOOR_Y + (f.elev||0) + bob*sc, f.z); _s.set(sc,sc,sc);
   RM.compose(_p,_q,_s);
@@ -799,7 +813,8 @@ function figure(f){
   }
   if (f.tophat && !f.gown && (f.scale||1) > 1){
     put("brim", RM, L(0, hipY+3.08-headDrop, 0.08+lean*1.4, 0,0,0, 1.75, 0.08, 1.75));
-    put("tophat", RM, L(0, hipY+3.6-headDrop, 0.08+lean*1.4, 0,0,0, 1.1, 1.05, 1.1));
+    const crown = TH.hats ? TH.hats.crown : 1.05;
+    put("tophat", RM, L(0, hipY+3.08+crown/2+0.03-headDrop, 0.08+lean*1.4, 0,0,0, 1.1, crown, 1.1));
   }
   if (f.gown){
     put("hat", RM, L(0, hipY+3.25, 0.05, 0,0.785,0, 1.6,0.14,1.6));
@@ -972,6 +987,56 @@ function figure(f){
       arm(SLx,shY,0.05, -0.55, 2.85+a, 1.45, shirt); arm(SRx,shY,0.05, 0.55, 2.85+b2, 1.45, shirt);
       break;
     }
+    case "clarinet": {
+      const sway = Math.sin(t*2.4+p)*0.06;
+      const R = instrumentRoot(0, shY+0.62, 0.48, -0.42+sway, 0, 0);
+      put("clar", R, L(0, -1.05, 0, 0,0,0, 0.2, 2.1, 0.2));
+      put("clar", R, L(0, -2.15, 0, 0,0,0, 0.42, 0.3, 0.42));
+      for (let i=0;i<4;i++) put("tri", R, L(0.1, -0.5-i*0.38, 0.06, 0,0,Math.PI/2, 0.06, 0.12, 0.06));
+      arm(SLx,shY,0, -0.02, shY-0.05, 0.95, shirt); arm(SRx,shY,0, 0.05, shY-0.9, 1.2, shirt);
+      break;
+    }
+    case "electric": {
+      const R = instrumentRoot(0.05, hipY+0.75, 0.62, -0.12, 0, 1.12);
+      put("eBody", R, L(0, 0.2, 0, 0,0,0.35, 1.15, 1.5, 0.28), E_GUITAR[Math.floor(p*7)%E_GUITAR.length]);
+      put("eBody", R, L(-0.35, 0.75, 0, 0,0,-0.3, 0.5, 0.9, 0.28), E_GUITAR[Math.floor(p*7)%E_GUITAR.length]);
+      put("gNeck", R, L(0, 1.85, 0.05, 0,0,0, 0.2, 1.9, 0.12));
+      put("kbBody", R, L(0, 2.9, 0.05, 0,0,0, 0.34, 0.5, 0.12));
+      _p.set(0, 2.35, 0.1).applyMatrix4(R).applyMatrix4(IRM.copy(RM).invert());
+      arm(SLx,shY,0, _p.x,_p.y,_p.z, shirt);
+      arm(SRx,shY,0, 0.42, hipY+0.95+Math.sin(t*11+p)*0.25, 0.95, shirt);
+      put("eBody", RM, L(1.7, 0.65, 0.5, 0,-0.5,0, 1.2, 1.3, 0.8), "#1E1E1E");                 // the amp
+      put("eBody", RM, L(1.7+0.33, 0.7, 0.5+0.2, 0,-0.5,0, 0.9, 0.9, 0.1), "#5A5A5E");
+      break;
+    }
+    case "drums": {
+      put("benchI", RM, L(0, 0.6, -0.05, 0,0,0, 1.4, 1.2, 1.3));
+      const shell = DRUM_SHELL[Math.floor(p*5)%DRUM_SHELL.length];
+      put("drum", RM, L(0, 1.1, 2.3, Math.PI/2,0,0, 2.0, 1.1, 2.0), shell);           // bass drum, facing out
+      put("drum", RM, L(0, 1.1, 2.86, Math.PI/2,0,0, 1.7, 0.02, 1.7), "#EFEAE0");     // its head
+      put("drum", RM, L(-0.85, 2.05, 1.35, 0.25,0,0, 1.05, 0.5, 1.05), "#E4E0D6");   // snare
+      put("drum", RM, L(0.45, 2.55, 1.95, 0.35,0,0, 0.9, 0.55, 0.9), shell);          // rack tom
+      put("drum", RM, L(1.35, 1.25, 1.1, 0,0,0, 1.2, 1.3, 1.2), shell);              // floor tom
+      put("tri", RM, L(-1.5, 1.6, 1.9, 0,0,0, 0.06, 3.2, 0.06)); put("tri", RM, L(1.6, 1.8, 2.3, 0,0,0, 0.06, 3.6, 0.06));
+      put("cymbal", RM, L(-1.5, 3.25, 1.9, 0.2,0,0.15, 1.1, 0.05, 1.1));            // hi-hat
+      put("cymbal", RM, L(1.6, 3.65, 2.3, -0.25,0,-0.2, 1.4, 0.05, 1.4));           // ride
+      const a = Math.max(0, Math.sin(t*10+p)), b2 = Math.max(0, Math.sin(t*10+p+Math.PI));
+      arm(SLx,shY,0, -0.75, 2.45+a*0.55, 1.2, shirt); arm(SRx,shY,0, -0.25, 2.45+b2*0.55, 1.3, shirt);
+      put("tri", RM, L(-0.65, 2.55+a*0.55, 1.75, 0.9,0.4,0, 0.07, 1.0, 0.07)); put("tri", RM, L(-0.15, 2.55+b2*0.55, 1.85, 0.9,-0.4,0, 0.07, 1.0, 0.07));
+      break;
+    }
+    case "theremin": {
+      put("kbBody", RM, L(0, 2.6, 1.45, 0,0,0, 1.6, 0.6, 0.7));
+      put("kbLeg", RM, L(0, 1.25, 1.45, 0,0,0, 0.15, 2.5, 0.15));
+      put("kbLeg", RM, L(0, 0.08, 1.45, 0,0,0, 1.2, 0.15, 0.15));
+      put("tri", RM, L(0.7, 3.9, 1.45, 0,0,0, 0.06, 2.1, 0.06));                    // pitch antenna
+      put("tri", RM, L(-1.0, 2.9, 1.45, 0,0,Math.PI/2, 0.06, 0.8, 0.06));            // volume loop
+      put("tri", RM, L(-1.4, 3.05, 1.45, 0,0,0, 0.06, 0.35, 0.06));
+      const w1 = Math.sin(t*2.6+p), w2 = Math.sin(t*1.7+p*2);
+      arm(SRx,shY,0, 0.4+w1*0.12, shY+0.15+w1*0.15, 1.0+w1*0.1, shirt);
+      arm(SLx,shY,0, -0.95, 3.25+w2*0.25, 1.35, shirt);
+      break;
+    }
     default:
       arm(SLx,shY,0, -0.95,shY-1.55,0, shirt); arm(SRx,shY,0, 0.95,shY-1.55,0, shirt);
   }
@@ -1007,7 +1072,7 @@ function lookFor(id){
   const sh = TH.shirts || SHIRTS, pa = TH.pants || PANTS;
   const o = { shirt: sh[hash(id*13+1)%sh.length], pants: pa[hash(id*17+2)%pa.length],
            skin: SKINS[hash(id*3)%SKINS.length], hair: HAIRS[hash(id*19+5)%HAIRS.length], phase: (hash(id*5)%628)/100 };
-  if (TH.period){ o.skirt = hash(id*23+7)%2 === 0; o.tophat = !o.skirt && hash(id*31+9)%2 === 0; }
+  if (TH.period || TH.hats){ o.skirt = hash(id*23+7)%2 === 0; o.tophat = !o.skirt && hash(id*31+9)%2 === 0; }
   return o;
 }
 function facing(o, tx, ty){
@@ -1351,7 +1416,7 @@ function render(){
   for (const car of V.cars) putCar(car.x, car.y, car.dir>0 ? 0 : Math.PI, car.col);
   if (S.b.dropoff){
     const n = Math.min(14, Math.round(S.students.length/6));
-    for (let i=0;i<n;i++){ const c2 = i%2, row = Math.floor(i/2); putCar(c2 ? PARK.x+PARK.w-9 : PARK.x+9, PARK.y+10.5+row*13, c2 ? Math.PI : 0, CAR_COLS[hash(i*17+5)%CAR_COLS.length]); }
+    for (let i=0;i<n;i++){ const c2 = i%2, row = Math.floor(i/2); putCar(c2 ? PARK.x+PARK.w-9 : PARK.x+9, PARK.y+10.5+row*13, c2 ? Math.PI : 0, (TH.cars || CAR_COLS)[hash(i*17+5)%(TH.cars || CAR_COLS).length]); }
   }
   endInstances();
   const bx2 = busX();

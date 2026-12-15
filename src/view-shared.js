@@ -104,6 +104,34 @@ const ENSEMBLES = {
     { name:"Barbershop Quartet",i:["voice","voice","voice","voice"] },
     { name:"Piano Trio",        i:["piano","violin","cello"] },
   ],
+  deco: [
+    { name:"Jazz Quartet",       i:["piano","clarinet","trumpet","cello"] },
+    { name:"Clarinet Trio",      i:["piano","clarinet","cello"] },
+    { name:"Close-harmony Trio", i:["voice","voice","voice"] },
+    { name:"Hot Club Quartet",   i:["violin","guitar","guitar","cello"] },
+    { name:"String Quartet",     i:["violin","violin","violin","cello"] },
+  ],
+  concrete: [
+    { name:"Rock Band",          i:["electric","electric","drums","voice"] },
+    { name:"Jazz-Funk Quartet",  i:["piano","saxophone","electric","drums"] },
+    { name:"Folk Trio",          i:["guitar","voice","violin"] },
+    { name:"Brass Quartet",      i:["trumpet","trumpet","trumpet","trumpet"] },
+    { name:"String Quartet",     i:["violin","violin","violin","cello"] },
+  ],
+  harbour: [
+    { name:"Piano Trio",         i:["piano","violin","cello"] },
+    { name:"Indie Band",         i:["electric","guitar","drums","voice"] },
+    { name:"Jazz Trio",          i:["piano","cello","drums"] },
+    { name:"Saxophone Quartet",  i:["saxophone","saxophone","saxophone","saxophone"] },
+    { name:"String Quartet",     i:["violin","violin","violin","cello"] },
+  ],
+  cloud: [
+    { name:"Theremin Trio",      i:["theremin","harp","voice"] },
+    { name:"Sky Quartet",        i:["piano","theremin","clarinet","cello"] },
+    { name:"Harp Trio",          i:["harp","violin","cello"] },
+    { name:"Cloud Rock",         i:["electric","theremin","drums","voice"] },
+    { name:"String Quartet",     i:["violin","violin","violin","cello"] },
+  ],
   other: [
     { name:"Jazz Quartet",      i:["piano","saxophone","trumpet","cello"] },
     { name:"String Quartet",    i:["violin","violin","violin","cello"] },
@@ -111,7 +139,7 @@ const ENSEMBLES = {
     { name:"Guitar Trio",       i:["guitar","guitar","guitar"] },
   ],
 };
-const SEATED = new Set(["cello","harp"]);
+const SEATED = new Set(["cello","harp","drums"]);
 // where everyone goes: with a piano, the pianist takes the bench and the rest stand to
 // its right; without, the two chairs at the ends take the cello or harp
 const SPOTS_PIANO = [[200, 447.8], [204.5, 448.2]], SPOTS_FREE = [[198.2, 448], [203.2, 448.2]];
@@ -260,7 +288,7 @@ function spawnCar(stop=false){
   const vr = viewWorldRect();
   const right = stop || Math.random() < 0.5;    // near lane drives right
   const x = right ? Math.min(-30, vr.x1-30) : Math.max(430, vr.x2+30);
-  V.cars.push({ x, y: right ? 606 : 630, dir: right?1:-1, v: 42+rand(-6,8), col: pick(CAR_COLS),
+  V.cars.push({ x, y: right ? 606 : 630, dir: right?1:-1, v: 42+rand(-6,8), col: pick(TH.cars || CAR_COLS),
     stopAt: stop ? rand(120,185) : null, wait: stop ? rand(1.2,2.2) : 0, len: 11 });
 }
 function updateCars(dt){

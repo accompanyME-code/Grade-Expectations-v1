@@ -37,7 +37,7 @@ const TIERS = ["Home Piano Studio","Suburban Music School","City Academy","State
 
 /* ── eras: each prestige moves the school to a bigger site, a few decades on ──
    built:false eras are announced but not yet playable; prestiging from the last
-   built era re-founds it on a fresh site instead. */
+   built era (now the clouds) re-founds it on a fresh site instead. */
 const ERAS = [
   { id:"salon", year:1830, label:"1830s", name:"The Salon Conservatoire", place:"a townhouse on a cobbled square",
     blurb:"Candlelit garrets, a fortepiano in the salon and carriages at the door. Where it all begins.",
@@ -47,14 +47,22 @@ const ERAS = [
     blurb:"Gilded concert hall, cloistered practice rooms and a horse-drawn omnibus to the exams. The saxophone arrives.",
     built:true, rooms:285, tiers:["Music Rooms","Academy of Music","Grand Conservatoire","Imperial Conservatoire","Conservatoire of Europe"], tierRooms:[1,10,40,110,200],
     instruments:["piano","violin","cello","harp","voice","guitar","trumpet","saxophone","triangle"], vehicle:"omnibus" },
-  { id:"deco", year:1930, label:"1930s", name:"The Art Deco Academy", place:"the New World",
-    blurb:"Stepped towers, sweeping curves and a radio studio. Recitals go out on the wireless.", built:false },
+  { id:"deco", year:1930, label:"1930s", name:"The Art Deco Academy", place:"a boulevard of stepped towers",
+    blurb:"Chrome, sunbursts and a radio studio with a mast on the roof. Recitals go out on the wireless. The clarinet arrives.",
+    built:true, rooms:285, tiers:["Studio Flat","Music Academy","Metropolitan Academy","Academy of the Air","National Academy of Music"], tierRooms:[1,10,40,110,200],
+    instruments:["piano","violin","cello","harp","voice","guitar","trumpet","saxophone","clarinet","triangle"], vehicle:"bus" },
   { id:"concrete", year:1970, label:"1970s", name:"The Concrete Arts Centre", place:"a brutalist campus",
-    blurb:"Practice rooms stacked in a tower block, students riding the lifts. Electric guitars and drum kits.", built:false },
+    blurb:"Board-marked concrete, orange plastic chairs and a practice tower with lifts. Electric guitars and drum kits.",
+    built:true, rooms:285, tiers:["Community Music Room","Music Centre","Arts Centre","Polytechnic of Music","National Arts Centre"], tierRooms:[1,10,40,110,200],
+    instruments:["piano","violin","cello","voice","guitar","electric","drums","trumpet","saxophone","clarinet","triangle"], vehicle:"bus" },
   { id:"harbour", year:2020, label:"2020s", name:"The Waterfront Campus", place:"the harbour",
-    blurb:"A glass practice tower and a concert hall on the water.", built:false },
+    blurb:"A glass practice tower, timber boardwalks and a concert hall out on the water. An electric bus to the exams.",
+    built:true, rooms:285, tiers:["Pop-up Studio","Music Hub","Waterfront Academy","Conservatorium","Institute of Music"], tierRooms:[1,10,40,110,200],
+    instruments:["piano","violin","cello","harp","voice","guitar","electric","drums","trumpet","saxophone","clarinet","triangle"], vehicle:"bus" },
   { id:"cloud", year:null, label:"Beyond", name:"The Floating Conservatory", place:"the clouds",
-    blurb:"Practice pods drifting on little islands, linked by walkways of light.", built:false },
+    blurb:"Practice pods on drifting islands, linked by walkways of light. Someone has brought a theremin.",
+    built:true, rooms:285, tiers:["Cloud Studio","Sky School","Floating Academy","Conservatory of the Air","Conservatory of Everywhere"], tierRooms:[1,10,40,110,200],
+    instruments:["piano","violin","cello","harp","voice","guitar","electric","drums","trumpet","saxophone","clarinet","theremin","triangle"], vehicle:"airship" },
 ];
 function era(){ return ERAS[S ? (S.era||0) : 0]; }
 function maxRooms(){ return Math.min(MAX_ROOMS, era().rooms || MAX_ROOMS); }
@@ -65,6 +73,12 @@ const ERA_NAMES = {
   salon: { bandstand:["Music Temple","An open-air stage for trios and quartets. Enquiries +20%, renown +5% per level"], piano:["Concert Fortepiano","All practice ×1.15"], cafe:["Coffee House","Motivation decay −15%. Strong, black, non-negotiable."], dropoff:["Carriage Yard","Enquiries refill ×1.5, +4 max"], hall:["Music Salon","Unlocks recitals"], library:["Copyists' Library","Exam fees & renown ×1.15"] },
   grand: { bandstand:["Concert Pavilion","A gilded open-air stage for chamber music. Enquiries +20%, renown +5% per level"], piano:["Iron-framed Grand","All practice ×1.15"], cafe:["Café-Konditorei","Motivation decay −15%. Cake is pedagogy."], dropoff:["Carriage Court","Enquiries refill ×1.5, +4 max"], hall:["Gilded Concert Hall","Unlocks recitals"], library:["Music Library","Exam fees & renown ×1.15"] },
 };
+Object.assign(ERA_NAMES, {
+  deco: { bandstand:["Sunburst Stage","A stepped proscenium for chamber groups. Enquiries +20%, renown +5% per level"], piano:["Chrome-trimmed Grand","All practice ×1.15"], cafe:["Milk Bar","Motivation decay −15%. Malted, with two straws."], dropoff:["Motor Court","Enquiries refill ×1.5, +4 max"], hall:["Picture-palace Hall","Unlocks recitals"], library:["Radio Studio","Exam fees & renown ×1.15. On the air"] },
+  concrete: { bandstand:["Concrete Shell","An outdoor stage for ensembles. Enquiries +20%, renown +5% per level"], piano:["Studio Grand","All practice ×1.15"], cafe:["Canteen","Motivation decay −15%. Chips with everything."], dropoff:["Multi-storey Car Park","Enquiries refill ×1.5, +4 max"], hall:["Auditorium","Unlocks recitals"], library:["Practice Tower","Exam fees & renown ×1.15. Mind the lifts"] },
+  harbour: { bandstand:["Harbour Stage","A timber canopy on the boardwalk. Enquiries +20%, renown +5% per level"], piano:["Nine-foot Concert Grand","All practice ×1.15"], cafe:["Coffee Cart","Motivation decay −15%. Oat flat white."], dropoff:["Drop-off & Bike Racks","Enquiries refill ×1.5, +4 max"], hall:["Recital Hall","Unlocks recitals"], library:["Glass Practice Tower","Exam fees & renown ×1.15"] },
+  cloud: { bandstand:["Floating Stage","A stage that drifts a little. Enquiries +20%, renown +5% per level"], piano:["Weightless Grand","All practice ×1.15"], cafe:["Nimbus Tea Room","Motivation decay −15%. The scones are mostly air."], dropoff:["Airship Mooring","Enquiries refill ×1.5, +4 max"], hall:["Hall of Echoes","Unlocks recitals"], library:["Archive of Every Score","Exam fees & renown ×1.15"] },
+});
 function fName(f){ const o = (ERA_NAMES[era().id]||{})[f.id]; return o ? o[0] : f.name; }
 function fDesc(f){ const o = (ERA_NAMES[era().id]||{})[f.id]; return o ? o[1] : f.desc; }
 
@@ -121,6 +135,10 @@ const talentNotes = t => "♪".repeat(clamp(1+Math.round((t-0.8)/0.15),1,5));
 INSTRUMENTS.push(
   { name:"cello", color:"#7A3B22", d:"M11.3,1H12.7V7.1C15.2,7.5 16.7,9.1 16.7,11.1C16.7,12.2 16.2,13 15.5,13.6C16.8,14.3 17.7,15.6 17.7,17.2C17.7,19.8 15.3,21.6 12.5,21.8V23.2H11.5V21.8C8.7,21.6 6.3,19.8 6.3,17.2C6.3,15.6 7.2,14.3 8.5,13.6C7.8,13 7.3,12.2 7.3,11.1C7.3,9.1 8.8,7.5 11.3,7.1Z" },
   { name:"harp", color:"#9A7A2E", stroke:true, d:"M6,22 L6,3 C9,3 11,6 13,9 C15,12 17,13 20,13 L6,22 M9,5.5 L9,20 M12,8.5 L12,18 M15,11.6 L15,16.2 M18,12.8 L18,14.2" },
+  { name:"clarinet", color:"#3A3A48", stroke:true, d:"M7.5,2 L9.5,2 M8.5,2 L14.6,16.4 M12.6,16.8 L18.6,22 L11.8,21.2 Z M10.6,7.2 L11.8,6.7 M11.9,10.3 L13.1,9.8 M13.2,13.4 L14.4,12.9" },
+  { name:"electric", color:"#B83A3A", stroke:true, d:"M14.5,2.5 L19.5,7.5 M17,5 L10.5,11.5 M10.5,11.5 C7.5,9.5 3.2,11.2 4,15.3 C4.7,19.6 9,21 11.2,18.2 C13.2,17 13.5,14 10.5,11.5 M7.2,15.2 L9,17" },
+  { name:"drums", color:"#8A5A2E", stroke:true, d:"M3,11.5 C3,9 21,9 21,11.5 L21,17.5 C21,20 3,20 3,17.5 Z M3,11.5 C3,14 21,14 21,11.5 M6.5,2.5 L10,9.6 M17.5,2.5 L14,9.6" },
+  { name:"theremin", color:"#3E8A8E", stroke:true, d:"M3,14 L15,14 L15,19 L3,19 Z M13,14 L13,2.5 M17,17 C20,17 21.5,15 21.5,12.5 M18.5,9.5 C19.5,10.5 20,11.5 20,12.5" },
 );
 function pickInstrument(){ const pool = era().instruments; return pool ? pick(pool) : pick(INSTRUMENTS).name; }
 function instrumentOf(name){ return INSTRUMENTS.find(i=>i.name===name) || INSTRUMENTS[0]; }

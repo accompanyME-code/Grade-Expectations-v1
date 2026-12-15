@@ -62,6 +62,7 @@ button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .road-top .lead{margin-left:auto;color:var(--dim);white-space:nowrap;min-width:0;display:flex;gap:4px}
 .road-top .lead em{font-style:normal;color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .road-top .lead span{flex:0 0 auto}
+@media (max-width:440px){.road-top .lead span:first-child{display:none}.road-top .lead em{min-width:4.5em}}
 .road-track{position:relative;height:12px;margin:4px 20px 0 0}
 .road-track .line{position:absolute;left:0;right:0;top:5px;height:2px;background:#E6DCC4;border-radius:2px}
 .road-track .tk{position:absolute;top:3px;width:1px;height:6px;background:#CDBF9F}
@@ -499,7 +500,7 @@ const TIERS = ["Home Piano Studio","Suburban Music School","City Academy","State
 
 /* ── eras: each prestige moves the school to a bigger site, a few decades on ──
    built:false eras are announced but not yet playable; prestiging from the last
-   built era re-founds it on a fresh site instead. */
+   built era (now the clouds) re-founds it on a fresh site instead. */
 const ERAS = [
   { id:"salon", year:1830, label:"1830s", name:"The Salon Conservatoire", place:"a townhouse on a cobbled square",
     blurb:"Candlelit garrets, a fortepiano in the salon and carriages at the door. Where it all begins.",
@@ -509,14 +510,22 @@ const ERAS = [
     blurb:"Gilded concert hall, cloistered practice rooms and a horse-drawn omnibus to the exams. The saxophone arrives.",
     built:true, rooms:285, tiers:["Music Rooms","Academy of Music","Grand Conservatoire","Imperial Conservatoire","Conservatoire of Europe"], tierRooms:[1,10,40,110,200],
     instruments:["piano","violin","cello","harp","voice","guitar","trumpet","saxophone","triangle"], vehicle:"omnibus" },
-  { id:"deco", year:1930, label:"1930s", name:"The Art Deco Academy", place:"the New World",
-    blurb:"Stepped towers, sweeping curves and a radio studio. Recitals go out on the wireless.", built:false },
+  { id:"deco", year:1930, label:"1930s", name:"The Art Deco Academy", place:"a boulevard of stepped towers",
+    blurb:"Chrome, sunbursts and a radio studio with a mast on the roof. Recitals go out on the wireless. The clarinet arrives.",
+    built:true, rooms:285, tiers:["Studio Flat","Music Academy","Metropolitan Academy","Academy of the Air","National Academy of Music"], tierRooms:[1,10,40,110,200],
+    instruments:["piano","violin","cello","harp","voice","guitar","trumpet","saxophone","clarinet","triangle"], vehicle:"bus" },
   { id:"concrete", year:1970, label:"1970s", name:"The Concrete Arts Centre", place:"a brutalist campus",
-    blurb:"Practice rooms stacked in a tower block, students riding the lifts. Electric guitars and drum kits.", built:false },
+    blurb:"Board-marked concrete, orange plastic chairs and a practice tower with lifts. Electric guitars and drum kits.",
+    built:true, rooms:285, tiers:["Community Music Room","Music Centre","Arts Centre","Polytechnic of Music","National Arts Centre"], tierRooms:[1,10,40,110,200],
+    instruments:["piano","violin","cello","voice","guitar","electric","drums","trumpet","saxophone","clarinet","triangle"], vehicle:"bus" },
   { id:"harbour", year:2020, label:"2020s", name:"The Waterfront Campus", place:"the harbour",
-    blurb:"A glass practice tower and a concert hall on the water.", built:false },
+    blurb:"A glass practice tower, timber boardwalks and a concert hall out on the water. An electric bus to the exams.",
+    built:true, rooms:285, tiers:["Pop-up Studio","Music Hub","Waterfront Academy","Conservatorium","Institute of Music"], tierRooms:[1,10,40,110,200],
+    instruments:["piano","violin","cello","harp","voice","guitar","electric","drums","trumpet","saxophone","clarinet","triangle"], vehicle:"bus" },
   { id:"cloud", year:null, label:"Beyond", name:"The Floating Conservatory", place:"the clouds",
-    blurb:"Practice pods drifting on little islands, linked by walkways of light.", built:false },
+    blurb:"Practice pods on drifting islands, linked by walkways of light. Someone has brought a theremin.",
+    built:true, rooms:285, tiers:["Cloud Studio","Sky School","Floating Academy","Conservatory of the Air","Conservatory of Everywhere"], tierRooms:[1,10,40,110,200],
+    instruments:["piano","violin","cello","harp","voice","guitar","electric","drums","trumpet","saxophone","clarinet","theremin","triangle"], vehicle:"airship" },
 ];
 function era(){ return ERAS[S ? (S.era||0) : 0]; }
 function maxRooms(){ return Math.min(MAX_ROOMS, era().rooms || MAX_ROOMS); }
@@ -527,6 +536,12 @@ const ERA_NAMES = {
   salon: { bandstand:["Music Temple","An open-air stage for trios and quartets. Enquiries +20%, renown +5% per level"], piano:["Concert Fortepiano","All practice ×1.15"], cafe:["Coffee House","Motivation decay −15%. Strong, black, non-negotiable."], dropoff:["Carriage Yard","Enquiries refill ×1.5, +4 max"], hall:["Music Salon","Unlocks recitals"], library:["Copyists' Library","Exam fees & renown ×1.15"] },
   grand: { bandstand:["Concert Pavilion","A gilded open-air stage for chamber music. Enquiries +20%, renown +5% per level"], piano:["Iron-framed Grand","All practice ×1.15"], cafe:["Café-Konditorei","Motivation decay −15%. Cake is pedagogy."], dropoff:["Carriage Court","Enquiries refill ×1.5, +4 max"], hall:["Gilded Concert Hall","Unlocks recitals"], library:["Music Library","Exam fees & renown ×1.15"] },
 };
+Object.assign(ERA_NAMES, {
+  deco: { bandstand:["Sunburst Stage","A stepped proscenium for chamber groups. Enquiries +20%, renown +5% per level"], piano:["Chrome-trimmed Grand","All practice ×1.15"], cafe:["Milk Bar","Motivation decay −15%. Malted, with two straws."], dropoff:["Motor Court","Enquiries refill ×1.5, +4 max"], hall:["Picture-palace Hall","Unlocks recitals"], library:["Radio Studio","Exam fees & renown ×1.15. On the air"] },
+  concrete: { bandstand:["Concrete Shell","An outdoor stage for ensembles. Enquiries +20%, renown +5% per level"], piano:["Studio Grand","All practice ×1.15"], cafe:["Canteen","Motivation decay −15%. Chips with everything."], dropoff:["Multi-storey Car Park","Enquiries refill ×1.5, +4 max"], hall:["Auditorium","Unlocks recitals"], library:["Practice Tower","Exam fees & renown ×1.15. Mind the lifts"] },
+  harbour: { bandstand:["Harbour Stage","A timber canopy on the boardwalk. Enquiries +20%, renown +5% per level"], piano:["Nine-foot Concert Grand","All practice ×1.15"], cafe:["Coffee Cart","Motivation decay −15%. Oat flat white."], dropoff:["Drop-off & Bike Racks","Enquiries refill ×1.5, +4 max"], hall:["Recital Hall","Unlocks recitals"], library:["Glass Practice Tower","Exam fees & renown ×1.15"] },
+  cloud: { bandstand:["Floating Stage","A stage that drifts a little. Enquiries +20%, renown +5% per level"], piano:["Weightless Grand","All practice ×1.15"], cafe:["Nimbus Tea Room","Motivation decay −15%. The scones are mostly air."], dropoff:["Airship Mooring","Enquiries refill ×1.5, +4 max"], hall:["Hall of Echoes","Unlocks recitals"], library:["Archive of Every Score","Exam fees & renown ×1.15"] },
+});
 function fName(f){ const o = (ERA_NAMES[era().id]||{})[f.id]; return o ? o[0] : f.name; }
 function fDesc(f){ const o = (ERA_NAMES[era().id]||{})[f.id]; return o ? o[1] : f.desc; }
 
@@ -583,6 +598,10 @@ const talentNotes = t => "♪".repeat(clamp(1+Math.round((t-0.8)/0.15),1,5));
 INSTRUMENTS.push(
   { name:"cello", color:"#7A3B22", d:"M11.3,1H12.7V7.1C15.2,7.5 16.7,9.1 16.7,11.1C16.7,12.2 16.2,13 15.5,13.6C16.8,14.3 17.7,15.6 17.7,17.2C17.7,19.8 15.3,21.6 12.5,21.8V23.2H11.5V21.8C8.7,21.6 6.3,19.8 6.3,17.2C6.3,15.6 7.2,14.3 8.5,13.6C7.8,13 7.3,12.2 7.3,11.1C7.3,9.1 8.8,7.5 11.3,7.1Z" },
   { name:"harp", color:"#9A7A2E", stroke:true, d:"M6,22 L6,3 C9,3 11,6 13,9 C15,12 17,13 20,13 L6,22 M9,5.5 L9,20 M12,8.5 L12,18 M15,11.6 L15,16.2 M18,12.8 L18,14.2" },
+  { name:"clarinet", color:"#3A3A48", stroke:true, d:"M7.5,2 L9.5,2 M8.5,2 L14.6,16.4 M12.6,16.8 L18.6,22 L11.8,21.2 Z M10.6,7.2 L11.8,6.7 M11.9,10.3 L13.1,9.8 M13.2,13.4 L14.4,12.9" },
+  { name:"electric", color:"#B83A3A", stroke:true, d:"M14.5,2.5 L19.5,7.5 M17,5 L10.5,11.5 M10.5,11.5 C7.5,9.5 3.2,11.2 4,15.3 C4.7,19.6 9,21 11.2,18.2 C13.2,17 13.5,14 10.5,11.5 M7.2,15.2 L9,17" },
+  { name:"drums", color:"#8A5A2E", stroke:true, d:"M3,11.5 C3,9 21,9 21,11.5 L21,17.5 C21,20 3,20 3,17.5 Z M3,11.5 C3,14 21,14 21,11.5 M6.5,2.5 L10,9.6 M17.5,2.5 L14,9.6" },
+  { name:"theremin", color:"#3E8A8E", stroke:true, d:"M3,14 L15,14 L15,19 L3,19 Z M13,14 L13,2.5 M17,17 C20,17 21.5,15 21.5,12.5 M18.5,9.5 C19.5,10.5 20,11.5 20,12.5" },
 );
 function pickInstrument(){ const pool = era().instruments; return pool ? pick(pool) : pick(INSTRUMENTS).name; }
 function instrumentOf(name){ return INSTRUMENTS.find(i=>i.name===name) || INSTRUMENTS[0]; }
@@ -1375,6 +1394,34 @@ const ENSEMBLES = {
     { name:"Barbershop Quartet",i:["voice","voice","voice","voice"] },
     { name:"Piano Trio",        i:["piano","violin","cello"] },
   ],
+  deco: [
+    { name:"Jazz Quartet",       i:["piano","clarinet","trumpet","cello"] },
+    { name:"Clarinet Trio",      i:["piano","clarinet","cello"] },
+    { name:"Close-harmony Trio", i:["voice","voice","voice"] },
+    { name:"Hot Club Quartet",   i:["violin","guitar","guitar","cello"] },
+    { name:"String Quartet",     i:["violin","violin","violin","cello"] },
+  ],
+  concrete: [
+    { name:"Rock Band",          i:["electric","electric","drums","voice"] },
+    { name:"Jazz-Funk Quartet",  i:["piano","saxophone","electric","drums"] },
+    { name:"Folk Trio",          i:["guitar","voice","violin"] },
+    { name:"Brass Quartet",      i:["trumpet","trumpet","trumpet","trumpet"] },
+    { name:"String Quartet",     i:["violin","violin","violin","cello"] },
+  ],
+  harbour: [
+    { name:"Piano Trio",         i:["piano","violin","cello"] },
+    { name:"Indie Band",         i:["electric","guitar","drums","voice"] },
+    { name:"Jazz Trio",          i:["piano","cello","drums"] },
+    { name:"Saxophone Quartet",  i:["saxophone","saxophone","saxophone","saxophone"] },
+    { name:"String Quartet",     i:["violin","violin","violin","cello"] },
+  ],
+  cloud: [
+    { name:"Theremin Trio",      i:["theremin","harp","voice"] },
+    { name:"Sky Quartet",        i:["piano","theremin","clarinet","cello"] },
+    { name:"Harp Trio",          i:["harp","violin","cello"] },
+    { name:"Cloud Rock",         i:["electric","theremin","drums","voice"] },
+    { name:"String Quartet",     i:["violin","violin","violin","cello"] },
+  ],
   other: [
     { name:"Jazz Quartet",      i:["piano","saxophone","trumpet","cello"] },
     { name:"String Quartet",    i:["violin","violin","violin","cello"] },
@@ -1382,7 +1429,7 @@ const ENSEMBLES = {
     { name:"Guitar Trio",       i:["guitar","guitar","guitar"] },
   ],
 };
-const SEATED = new Set(["cello","harp"]);
+const SEATED = new Set(["cello","harp","drums"]);
 // where everyone goes: with a piano, the pianist takes the bench and the rest stand to
 // its right; without, the two chairs at the ends take the cello or harp
 const SPOTS_PIANO = [[200, 447.8], [204.5, 448.2]], SPOTS_FREE = [[198.2, 448], [203.2, 448.2]];
@@ -1531,7 +1578,7 @@ function spawnCar(stop=false){
   const vr = viewWorldRect();
   const right = stop || Math.random() < 0.5;    // near lane drives right
   const x = right ? Math.min(-30, vr.x1-30) : Math.max(430, vr.x2+30);
-  V.cars.push({ x, y: right ? 606 : 630, dir: right?1:-1, v: 42+rand(-6,8), col: pick(CAR_COLS),
+  V.cars.push({ x, y: right ? 606 : 630, dir: right?1:-1, v: 42+rand(-6,8), col: pick(TH.cars || CAR_COLS),
     stopAt: stop ? rand(120,185) : null, wait: stop ? rand(1.2,2.2) : 0, len: 11 });
 }
 function updateCars(dt){
@@ -2082,7 +2129,7 @@ function buildHall(b){
   bx(b, STAGE[0], FLOOR_Y, HALL.y+22.6, 6, 0.8, 1.4, "#4A3628");                       // steps up to the stage
   for (let i=0;i<HALL_COLS*HALL_ROWS;i++){                                            // chairs facing the stage
     const [x,z] = hallSeat(i);
-    const seat = salon ? "#7A2E3A" : gild ? "#8E2520" : "#7A2E2A", back = salon ? "#B08A3E" : gild ? "#C99A2E" : "#7A2E2A";
+    const seat = TH.seat ? TH.seat[0] : salon ? "#7A2E3A" : gild ? "#8E2520" : "#7A2E2A", back = TH.seat ? TH.seat[1] : salon ? "#B08A3E" : gild ? "#C99A2E" : "#7A2E2A";
     bx(b, x, FLOOR_Y, z+0.5, 2.6, 1.9, 2.2, seat);
     bx(b, x, FLOOR_Y+1.9, z+1.5, 2.6, 2.4, 0.4, back);
   }
@@ -2224,6 +2271,7 @@ function buildFountain(b){
 function buildCampus(){
   const b = new Batch();
   if (TH.period) return buildEraCampus(b);
+  if (TH.later) return buildLaterCampus(b);
   // lawn, hedges, gate
   bx(b, 200, 0, 346, 384, 0.12, 492, PAL.lawn);
   const hedge = (x,z,lx,lz)=>{ bx(b, x, 0, z, lx, 2.6, lz, PAL.hedge); bx(b, x, 2.6, z, lx-0.4, 0.5, lz-0.4, PAL.hedgeTop); };
@@ -2304,32 +2352,35 @@ function buildWorld(){
   if (worldGroup){ scene.remove(worldGroup); disposeTree(worldGroup); }
   worldGroup = new T.Group(); worldGroup.name = "world";
   const b = new Batch();
-  bx(b, 200, -0.4, 400, 3200, 0.4, 3200, PAL.ground);
+  if (TH.cloud) bx(b, 200, -140, 400, 3200, 0.4, 3200, PAL.ground);
+  else bx(b, 200, -0.4, 400, 3200, 0.4, 3200, PAL.ground);
   bx(b, 200, 0, 618, 3200, 0.18, ROAD.y2-ROAD.y1, PAL.road);
   bx(b, 200, 0, 592, 3200, 0.35, 12, PAL.footpath);
   bx(b, 200, 0, 643, 3200, 0.35, 10, PAL.footpath);
   bx(b, 200, 0.35, 597.8, 3200, 0.06, 0.6, PAL.kerb);
   bx(b, 200, 0.35, 638.2, 3200, 0.06, 0.6, PAL.kerb);
   if (TH.period) buildEraStreet(b);
+  else if (TH.later) laterStreet(b);
   else {
   for (let x=-1400; x<1800; x+=13) if (Math.abs(x-200) > 14) bx(b, x, 0.18, 618, 7, 0.03, 0.7, PAL.line);
   for (let i=0;i<7;i++) bx(b, 200, 0.18, 601.5+i*5.3, 14, 0.03, 2.6, PAL.line);   // zebra crossing
   bx(b, BUS_PARK_X, 0.18, 600.5, 56, 0.03, 0.6, "#E9C75F");
   }
   // street lamps
-  if (!TH.period) for (let x=-600; x<1000; x+=46){
+  if (!TH.period && !TH.later) for (let x=-600; x<1000; x+=46){
     if (Math.abs(x-200) < 20) continue;
     bx(b, x, 0.35, 588.5, 0.5, 11, 0.5, "#3E3A36");
     bx(b, x, 11.3, 590, 0.4, 0.4, 3.2, "#3E3A36");
     bx(b, x, 10.8, 591.4, 1.4, 0.5, 1.4, "#F3E2B0");
   }
-  const world = b.mesh(TH.period, true);
+  const world = b.mesh(TH.period || !!TH.later, true);
   worldGroup.add(world);
-  if (TH.period) buildTown(worldGroup);
+  if (TH.period || TH.town) buildTown(worldGroup);
+  if (TH.cloud) buildCloudWorld(worldGroup);
   // forest in chunks so off-screen chunks are culled
   const chunks = new Map();
   for (const t of FOREST){
-    if (TH.period && inTown(t.x, t.y)) continue;
+    if ((TH.period || TH.town || TH.cloud) && inTown(t.x, t.y)) continue;
     const k = Math.floor(t.x/320)+","+Math.floor(t.y/320);
     if (!chunks.has(k)) chunks.set(k, new Batch());
     tree(chunks.get(k), t);
@@ -2399,6 +2450,10 @@ function buildInstancing(){
   mkIM("pages", box, "#F2EAD6", MAXF);
   // cello and harp
   mkIM("cBody", cylZ, "#7A3B22", 300);
+  mkIM("clar", tube, "#1E1E24", 600);
+  mkIM("eBody", box, "#fff", 300, true);
+  mkIM("drum", new T.CylinderGeometry(0.5, 0.5, 1, 12), "#fff", 1000, true);
+  mkIM("cymbal", new T.CylinderGeometry(0.5, 0.5, 1, 12), "#D8B040", 500);
   mkIM("harpW", box, "#B8902E", 1200);
   mkIM("string", box, "#F2E8CF", 1200);
   makeVehicles();
@@ -2421,7 +2476,8 @@ function makeVehicles(){
     m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.setColorAt(0, col("#fff")); m.castShadow = true; m.frustumCulled = false; m.count = 0;
     m.userData.n = 0; m.userData.pc = true; scene.add(m); return m; };
   const cb = new Batch(), bb = new Batch();
-  if (!TH.period){
+  if (TH.later) laterVehicles(cb, bb);
+  else if (!TH.period){
     cb.add(G.box, M(0, 1.6, 0, 11, 2.4, 5.6), "#FFFFFF");
     cb.add(G.box, M(-0.6, 3.6, 0, 6, 1.7, 5.0), "#EDEDED");
     cb.add(G.box, M(-0.6, 3.6, 0, 6.15, 1.1, 5.1), "#5A6670");
@@ -2509,13 +2565,18 @@ const CASES = {
   guitar:   { l:2.9, h:1.1, w:0.38, c:"#232326" },
   trumpet:  { l:1.4, h:0.6, w:0.7,  c:"#3A3330" },
   saxophone:{ l:2.0, h:0.75,w:0.7,  c:"#2B2B36" },
+  clarinet: { l:1.5, h:0.45,w:0.5,  c:"#1E1E24" },
+  electric: { l:2.9, h:1.0, w:0.34, c:"#1A1A1C" },
+  drums:    { l:1.5, h:1.1, w:0.45, c:"#3A3A3A" },      // the stick bag; the kit lives in the room
+  theremin: { l:1.7, h:1.0, w:0.6,  c:"#6B4A30" },
 };
+const E_GUITAR = ["#B83A3A","#1E1E22","#E8E0CC","#2E5E9E","#D0A02E"], DRUM_SHELL = ["#8E2520","#2E4A7A","#E8E0CC","#1E1E22"];
 // one figure: f = {x, z, yaw, pose, inst, shirt, pants, skin, hair, scale, phase, gown, phone, cloud}
 function figure(f){
   const t = f.still ? 1.3 : V.t, sc = (f.scale || 1)*1.55, walk = f.pose === "walk";
   const ph = t*9 + f.phase;
   const bob = walk ? Math.abs(Math.sin(ph))*0.13 : 0;
-  const seatedPlay = f.pose === "play" && (f.inst === "cello" || f.inst === "harp");
+  const seatedPlay = f.pose === "play" && (f.inst === "cello" || f.inst === "harp" || f.inst === "drums");
   const sit = f.pose === "keys" || f.pose === "sit" || seatedPlay;
   _e.set(0, f.yaw, 0, "YXZ"); _q.setFromEuler(_e); _p.set(f.x, FLOOR_Y + (f.elev||0) + bob*sc, f.z); _s.set(sc,sc,sc);
   RM.compose(_p,_q,_s);
@@ -2536,7 +2597,8 @@ function figure(f){
   }
   if (f.tophat && !f.gown && (f.scale||1) > 1){
     put("brim", RM, L(0, hipY+3.08-headDrop, 0.08+lean*1.4, 0,0,0, 1.75, 0.08, 1.75));
-    put("tophat", RM, L(0, hipY+3.6-headDrop, 0.08+lean*1.4, 0,0,0, 1.1, 1.05, 1.1));
+    const crown = TH.hats ? TH.hats.crown : 1.05;
+    put("tophat", RM, L(0, hipY+3.08+crown/2+0.03-headDrop, 0.08+lean*1.4, 0,0,0, 1.1, crown, 1.1));
   }
   if (f.gown){
     put("hat", RM, L(0, hipY+3.25, 0.05, 0,0.785,0, 1.6,0.14,1.6));
@@ -2709,6 +2771,56 @@ function figure(f){
       arm(SLx,shY,0.05, -0.55, 2.85+a, 1.45, shirt); arm(SRx,shY,0.05, 0.55, 2.85+b2, 1.45, shirt);
       break;
     }
+    case "clarinet": {
+      const sway = Math.sin(t*2.4+p)*0.06;
+      const R = instrumentRoot(0, shY+0.62, 0.48, -0.42+sway, 0, 0);
+      put("clar", R, L(0, -1.05, 0, 0,0,0, 0.2, 2.1, 0.2));
+      put("clar", R, L(0, -2.15, 0, 0,0,0, 0.42, 0.3, 0.42));
+      for (let i=0;i<4;i++) put("tri", R, L(0.1, -0.5-i*0.38, 0.06, 0,0,Math.PI/2, 0.06, 0.12, 0.06));
+      arm(SLx,shY,0, -0.02, shY-0.05, 0.95, shirt); arm(SRx,shY,0, 0.05, shY-0.9, 1.2, shirt);
+      break;
+    }
+    case "electric": {
+      const R = instrumentRoot(0.05, hipY+0.75, 0.62, -0.12, 0, 1.12);
+      put("eBody", R, L(0, 0.2, 0, 0,0,0.35, 1.15, 1.5, 0.28), E_GUITAR[Math.floor(p*7)%E_GUITAR.length]);
+      put("eBody", R, L(-0.35, 0.75, 0, 0,0,-0.3, 0.5, 0.9, 0.28), E_GUITAR[Math.floor(p*7)%E_GUITAR.length]);
+      put("gNeck", R, L(0, 1.85, 0.05, 0,0,0, 0.2, 1.9, 0.12));
+      put("kbBody", R, L(0, 2.9, 0.05, 0,0,0, 0.34, 0.5, 0.12));
+      _p.set(0, 2.35, 0.1).applyMatrix4(R).applyMatrix4(IRM.copy(RM).invert());
+      arm(SLx,shY,0, _p.x,_p.y,_p.z, shirt);
+      arm(SRx,shY,0, 0.42, hipY+0.95+Math.sin(t*11+p)*0.25, 0.95, shirt);
+      put("eBody", RM, L(1.7, 0.65, 0.5, 0,-0.5,0, 1.2, 1.3, 0.8), "#1E1E1E");                 // the amp
+      put("eBody", RM, L(1.7+0.33, 0.7, 0.5+0.2, 0,-0.5,0, 0.9, 0.9, 0.1), "#5A5A5E");
+      break;
+    }
+    case "drums": {
+      put("benchI", RM, L(0, 0.6, -0.05, 0,0,0, 1.4, 1.2, 1.3));
+      const shell = DRUM_SHELL[Math.floor(p*5)%DRUM_SHELL.length];
+      put("drum", RM, L(0, 1.1, 2.3, Math.PI/2,0,0, 2.0, 1.1, 2.0), shell);           // bass drum, facing out
+      put("drum", RM, L(0, 1.1, 2.86, Math.PI/2,0,0, 1.7, 0.02, 1.7), "#EFEAE0");     // its head
+      put("drum", RM, L(-0.85, 2.05, 1.35, 0.25,0,0, 1.05, 0.5, 1.05), "#E4E0D6");   // snare
+      put("drum", RM, L(0.45, 2.55, 1.95, 0.35,0,0, 0.9, 0.55, 0.9), shell);          // rack tom
+      put("drum", RM, L(1.35, 1.25, 1.1, 0,0,0, 1.2, 1.3, 1.2), shell);              // floor tom
+      put("tri", RM, L(-1.5, 1.6, 1.9, 0,0,0, 0.06, 3.2, 0.06)); put("tri", RM, L(1.6, 1.8, 2.3, 0,0,0, 0.06, 3.6, 0.06));
+      put("cymbal", RM, L(-1.5, 3.25, 1.9, 0.2,0,0.15, 1.1, 0.05, 1.1));            // hi-hat
+      put("cymbal", RM, L(1.6, 3.65, 2.3, -0.25,0,-0.2, 1.4, 0.05, 1.4));           // ride
+      const a = Math.max(0, Math.sin(t*10+p)), b2 = Math.max(0, Math.sin(t*10+p+Math.PI));
+      arm(SLx,shY,0, -0.75, 2.45+a*0.55, 1.2, shirt); arm(SRx,shY,0, -0.25, 2.45+b2*0.55, 1.3, shirt);
+      put("tri", RM, L(-0.65, 2.55+a*0.55, 1.75, 0.9,0.4,0, 0.07, 1.0, 0.07)); put("tri", RM, L(-0.15, 2.55+b2*0.55, 1.85, 0.9,-0.4,0, 0.07, 1.0, 0.07));
+      break;
+    }
+    case "theremin": {
+      put("kbBody", RM, L(0, 2.6, 1.45, 0,0,0, 1.6, 0.6, 0.7));
+      put("kbLeg", RM, L(0, 1.25, 1.45, 0,0,0, 0.15, 2.5, 0.15));
+      put("kbLeg", RM, L(0, 0.08, 1.45, 0,0,0, 1.2, 0.15, 0.15));
+      put("tri", RM, L(0.7, 3.9, 1.45, 0,0,0, 0.06, 2.1, 0.06));                    // pitch antenna
+      put("tri", RM, L(-1.0, 2.9, 1.45, 0,0,Math.PI/2, 0.06, 0.8, 0.06));            // volume loop
+      put("tri", RM, L(-1.4, 3.05, 1.45, 0,0,0, 0.06, 0.35, 0.06));
+      const w1 = Math.sin(t*2.6+p), w2 = Math.sin(t*1.7+p*2);
+      arm(SRx,shY,0, 0.4+w1*0.12, shY+0.15+w1*0.15, 1.0+w1*0.1, shirt);
+      arm(SLx,shY,0, -0.95, 3.25+w2*0.25, 1.35, shirt);
+      break;
+    }
     default:
       arm(SLx,shY,0, -0.95,shY-1.55,0, shirt); arm(SRx,shY,0, 0.95,shY-1.55,0, shirt);
   }
@@ -2744,7 +2856,7 @@ function lookFor(id){
   const sh = TH.shirts || SHIRTS, pa = TH.pants || PANTS;
   const o = { shirt: sh[hash(id*13+1)%sh.length], pants: pa[hash(id*17+2)%pa.length],
            skin: SKINS[hash(id*3)%SKINS.length], hair: HAIRS[hash(id*19+5)%HAIRS.length], phase: (hash(id*5)%628)/100 };
-  if (TH.period){ o.skirt = hash(id*23+7)%2 === 0; o.tophat = !o.skirt && hash(id*31+9)%2 === 0; }
+  if (TH.period || TH.hats){ o.skirt = hash(id*23+7)%2 === 0; o.tophat = !o.skirt && hash(id*31+9)%2 === 0; }
   return o;
 }
 function facing(o, tx, ty){
@@ -3088,7 +3200,7 @@ function render(){
   for (const car of V.cars) putCar(car.x, car.y, car.dir>0 ? 0 : Math.PI, car.col);
   if (S.b.dropoff){
     const n = Math.min(14, Math.round(S.students.length/6));
-    for (let i=0;i<n;i++){ const c2 = i%2, row = Math.floor(i/2); putCar(c2 ? PARK.x+PARK.w-9 : PARK.x+9, PARK.y+10.5+row*13, c2 ? Math.PI : 0, CAR_COLS[hash(i*17+5)%CAR_COLS.length]); }
+    for (let i=0;i<n;i++){ const c2 = i%2, row = Math.floor(i/2); putCar(c2 ? PARK.x+PARK.w-9 : PARK.x+9, PARK.y+10.5+row*13, c2 ? Math.PI : 0, (TH.cars || CAR_COLS)[hash(i*17+5)%(TH.cars || CAR_COLS).length]); }
   }
   endInstances();
   const bx2 = busX();
@@ -3338,6 +3450,7 @@ function topiary(b, x, z, s=1){
 
 /* ── the street and the town around the campus ── */
 function townhouse(b, x, z, w, d, h, face, roof, facing, rnd, mansard, lod=false){
+  if (TH.later) return laterBuilding(b, x, z, w, d, h, facing, rnd, lod);
   // facing: direction the front faces, as [fx,fz] (one of the axes)
   const [fx,fz] = facing, along = fx === 0;          // front runs along x when it faces ±z
   const sx = along ? w : d, sz = along ? d : w;
@@ -3408,7 +3521,7 @@ function townBlocks(){
 // a few blocks hold landmarks; keyed by the block's grid cell
 function landmarkAt(blk){
   const k = blk.i+","+blk.j, g = TH.id === "grand";
-  const L = g
+  const L = TH.later ? laterLandmarks() : g
     ? { "6,3":"opera", "3,3":"station", "8,6":"park", "1,6":"church", "9,3":"market", "4,11":"park", "7,10":"church" }
     : { "3,3":"church", "5,3":"park", "8,7":"market", "1,5":"park", "6,10":"church", "10,4":"park" };
   return L[k] || null;
@@ -3432,6 +3545,7 @@ function blockMass(b, x1, x2, z, d, facing, rnd, mans, alongX){
     let w = 28 + rnd()*20; if (t + w > x2 - 6) w = x2 - t;
     const h = mans ? 19 + rnd()*5 : 10 + rnd()*8, c = t + w/2;
     const x = alongX ? c : z, zz = alongX ? z : c, sx = alongX ? w : d, sz = alongX ? d : w;
+    if (TH.later){ laterMass(b, x, zz, sx, sz, h*0.85, rnd, facing); t += w; continue; }
     bx(b, x, 0, zz, sx, h, sz, pick2(rnd, TH.facades));
     bx(b, x + fx*(sx/2+0.05), 2.4, zz + fz*(sz/2+0.05), alongX?w-1.6:0.2, h-4.4, alongX?0.2:w-1.6, "#8A8074");
     const roof = pick2(rnd, TH.roofs);
@@ -3441,7 +3555,7 @@ function blockMass(b, x1, x2, z, d, facing, rnd, mans, alongX){
   }
 }
 function cityBlock(b, blk, rnd, lod){
-  const { x1, x2, z1, z2 } = blk, mans = TH.id === "grand", d = mans ? 20 : 16;
+  const { x1, x2, z1, z2 } = blk, mans = TH.id === "grand" || !!TH.later, d = mans ? 20 : 16;
   const lm = landmarkAt(blk);
   bx(b, (x1+x2)/2, 0, (z1+z2)/2, x2-x1, 0.3, z2-z1, lm === "park" ? "#9DAE84" : lm ? "#B5AD96" : "#A3A787");
   if (lm) return landmark(b, lm, blk, rnd);
@@ -3461,6 +3575,7 @@ function cityBlock(b, blk, rnd, lod){
   }
 }
 function landmark(b, kind, blk, rnd){
+  if (["cinema","skyscraper","carpark","estate"].includes(kind)) return laterLandmark(b, kind, blk, rnd);
   const cx = (blk.x1+blk.x2)/2, cz = (blk.z1+blk.z2)/2, W = blk.x2-blk.x1, D = blk.z2-blk.z1;
   const stone = TH.id === "grand" ? "#E6DCC6" : "#D6CAB0", slate = TH.id === "grand" ? "#5E6670" : "#4F5866";
   if (kind === "church"){
@@ -3527,11 +3642,12 @@ function landmark(b, kind, blk, rnd){
   }
 }
 function buildTown(group){
-  const rnd = mulberry32(TH.id === "grand" ? 4242 : 1830), mans = TH.id === "grand";
+  const rnd = mulberry32({ grand:4242, deco:1930, concrete:1970, harbour:2020 }[TH.id] || 1830), mans = TH.id === "grand" || !!TH.later, sea = !!TH.sea;
   const chunks = new Map(), at = (x,z)=>{ const k = Math.floor(x/240)+","+Math.floor(z/240); if (!chunks.has(k)) chunks.set(k, new Batch()); return chunks.get(k); };
   const farChunks = new Map(), atFar = (x,z)=>{ const k = Math.floor(x/240)+","+Math.floor(z/240); if (!farChunks.has(k)) farChunks.set(k, new Batch()); return farChunks.get(k); };
   // the rows facing the campus
   for (const r of townRows()){
+    if (sea && r.z === 662) continue;                                   // across the road is the harbour
     if (r.z !== undefined){
       for (let x = r.x1; x < r.x2; ){
         const w = mans ? 20 + rnd()*8 : 11 + rnd()*9;
@@ -3553,15 +3669,16 @@ function buildTown(group){
   const X1 = TOWN_XS[0], X2 = TOWN_XS[TOWN_XS.length-1], Z1 = TOWN_ZS[0], Z2 = TOWN_ZS[TOWN_ZS.length-1];
   for (const x of TOWN_XS){
     const segs = x > -38 && x < 444 ? [[Z1, 47], [683, Z2]] : [[Z1, 598], [638, Z2]];
-    for (const [a,c] of segs){ bx(atFar(x, (a+c)/2), x, 0, (a+c)/2, STREET_W, 0.16, c-a, PAL.road); for (const dx of [-STREET_W/2-1.2, STREET_W/2+1.2]) bx(atFar(x,(a+c)/2), x+dx, 0, (a+c)/2, 2.4, 0.3, c-a, PAL.footpath); }
+    for (let [a,c] of segs){ if (sea){ if (a >= 598) continue; c = Math.min(c, 598); } bx(atFar(x, (a+c)/2), x, 0, (a+c)/2, STREET_W, 0.16, c-a, PAL.road); for (const dx of [-STREET_W/2-1.2, STREET_W/2+1.2]) bx(atFar(x,(a+c)/2), x+dx, 0, (a+c)/2, 2.4, 0.3, c-a, PAL.footpath); }
   }
   for (const z of TOWN_ZS){
-    if (z === 598) continue;
+    if (z === 598 || (sea && z > 598)) continue;
     const segs = z > 47 && z < 683 ? [[X1, -38], [444, X2]] : [[X1, X2]];
     for (const [a,c] of segs) bx(atFar((a+c)/2, z), (a+c)/2, 0, z, c-a, 0.17, STREET_W, PAL.road);
   }
   // the blocks: full detail near the campus, simpler further out
   for (const blk of townBlocks()){
+    if (sea && blk.z1 > 598) continue;
     const cx = (blk.x1+blk.x2)/2, cz = (blk.z1+blk.z2)/2;
     const gap = Math.max(cx < 0 ? -cx : cx > 400 ? cx-400 : 0, cz < 100 ? 100-cz : cz > 600 ? cz-600 : 0);
     // phones get the cheap far town sooner: their WebGL memory is small, and a lost
@@ -3572,6 +3689,7 @@ function buildTown(group){
   // only the nearby town casts shadows (the sun's shadow box never reaches further)
   for (const fb of chunks.values()){ const m = fb.mesh(true, true); m.geometry.computeBoundingSphere(); group.add(m); }
   for (const fb of farChunks.values()){ const m = fb.mesh(false, true); m.geometry.computeBoundingSphere(); group.add(m); }
+  if (sea) buildHarbour(group);
 }
 function buildEraStreet(b){
   // cobbles: the road in faint stripes, no painted lines
@@ -3829,10 +3947,11 @@ function lyre(b, x, y, z, s, hex){
 function bandstand(b){
   const [X, Z] = BAND, W = STAGE_W, D = STAGE_D, F = BAND_FLOOR, x1 = X-W/2, x2 = X+W/2, zb = Z-D/2, zf = Z+D/2;
   const salon = TH.id === "salon", isGrand = TH.id === "grand";
-  const body = salon ? "#D9CDB3" : isGrand ? "#C2A98A" : "#D9D4CA";
-  const trim = salon ? "#E8DFCC" : isGrand ? "#E2D6BE" : "#ECE8DF";
-  const base = salon ? "#B9AD94" : isGrand ? "#8E7A62" : "#B8B2A6";
-  const floor = salon ? "#A9855E" : isGrand ? "#7A5A3E" : "#9A8F80";
+  let body = salon ? "#D9CDB3" : isGrand ? "#C2A98A" : "#D9D4CA";
+  let trim = salon ? "#E8DFCC" : isGrand ? "#E2D6BE" : "#ECE8DF";
+  let base = salon ? "#B9AD94" : isGrand ? "#8E7A62" : "#B8B2A6";
+  let floor = salon ? "#A9855E" : isGrand ? "#7A5A3E" : "#9A8F80";
+  if (TH.later) [body, trim, base, floor] = laterStageColours();
   // the platform: plinth, panelled front, cornice, boards, steps up the middle
   bx(b, X, 0, Z, W+1, 0.4, D+1, base);
   bx(b, X, 0.4, Z, W, F-0.7, D, body);
@@ -3845,7 +3964,7 @@ function bandstand(b){
   grand(b, STAGE_PIANO.x, STAGE_PIANO.z, STAGE_PIANO.yaw, STAGE_PIANO.scale, F);
   for (const [sx,sz] of STAGE_STOOLS){ bx(b, sx, F, sz-0.6, 1.4, 1.5, 1.4, "#5A3A28"); bx(b, sx, F+1.5, sz-1.3, 1.4, 1.6, 0.25, "#5A3A28"); }
   // front rail either side of the steps
-  const railC = salon ? "#F1EBDF" : isGrand ? "#2F4A3E" : "#9A958C";
+  const railC = salon ? "#F1EBDF" : isGrand ? "#2F4A3E" : TH.id === "deco" ? CHROME : TH.id === "cloud" ? GLOW : "#9A958C";
   for (const [ra, rb2] of [[x1+0.6, X-4], [X+4, x2-0.6]]){
     bx(b, (ra+rb2)/2, F+1.05, zf-0.45, rb2-ra, 0.25, 0.4, salon ? trim : railC);
     const step = salon ? 1.1 : 1.4;
@@ -3888,11 +4007,638 @@ function bandstand(b){
       bx(b, px + sx*1.2, F+13.8, pz, 2.4, 1.1, 0.1, "#9E2B25");
       gasLamp(b, X + sx*(W/2+1.6), zf+1.6, 7, false);
     }
-  } else {
-    // later: a plain concrete band shell
+  } else if (TH.later) laterStage(b, X, Z, W, D, F, zb, zf);
+  else {
+    // a plain concrete band shell
     shellDome(b, X, zf-3, D-3, F, 10, 6, 5, 0.55, "#F2EFE8", "#E8E4DB", null);
   }
 }
+/* ══════════════════════════════════════════════════════════
+   LATER ERAS — the 1930s, the 1970s, the 2020s and the clouds.
+   Same layout as every site; these add each era's palette, town,
+   street, grounds, showpiece building, stage and traffic.
+   TH.later marks them; TH.town builds a town round the site;
+   TH.cloud lifts the whole campus into the sky.
+══════════════════════════════════════════════════════════ */
+Object.assign(THEMES, {
+  deco: {
+    id:"deco", later:true, town:true, books:true, hats:{ crown:0.55 }, sky:"#C8C3AC", hemi:["#FBF4E4","#6E6A58",0.58], sun:["#FFF0D8",0.76],
+    pal:{ ground:"#A2AC88", lawn:"#AEBB90", path:"#E9DFC8", paving:"#E2D8C4", hedge:"#5E7A58", hedgeTop:"#759272",
+          wall:"#F2E7D0", wallCap:"#4E6A6A", floorA:"#C9A97E", floorB:"#BF9E73", plank:"#A88660",
+          road:"#5E5A56", kerb:"#D2C8B4", footpath:"#D8CDB8", line:"#E8E0CC", pianoBlack:"#141218", bench:"#3A2A22" },
+    shirts:["#2E3A4E","#6B2A2E","#C9B48E","#3A4E3A","#7A5A8A","#E8E0CC","#8A4A2E","#2E4A5A","#B0603A","#3A3A40"],
+    pants:["#2A2A2E","#3A3530","#4A4A50","#2E3240","#5A5048"],
+    rug:["#1E3A4A","#8E2520","#C9A24A","#2E4A3E"],
+    facades:["#EFE3C8","#E8D3B0","#F2E9D6","#DCC9A8","#E6CFB8","#D8D0C0","#EED8C4","#E4DCCB"],
+    roofs:["#3E5A5E","#2E2E34","#C9A24A","#6E8F7E","#9E4A3A"],
+    cars:["#1E1E22","#2E3A4E","#5A2A2A","#2E4A3A","#C9B48E","#3A3A40","#7A2E2A"],
+    seat:["#8E2520","#C9A24A"],
+  },
+  concrete: {
+    id:"concrete", later:true, town:true, books:true, sky:"#B6B9B2", hemi:["#F2F2EE","#6A6E64",0.6], sun:["#FFF2DE",0.72],
+    pal:{ ground:"#98A282", lawn:"#A3AE88", path:"#CFCBC2", paving:"#BDB8AE", hedge:"#5E7A5A", hedgeTop:"#6E8A68",
+          wall:"#D2CDC3", wallCap:"#8A8478", floorA:"#D6B07A", floorB:"#CFA770", plank:"#B8915E",
+          road:"#55585A", kerb:"#B8B2A6", footpath:"#C2BDB2", line:"#E8E2D0" },
+    shirts:["#C9962E","#C8642E","#7A4A2A","#7A8A3A","#2E6E6E","#7A2E3A","#E8DCC0","#3E5A86","#6A3E7A","#A8603A"],
+    pants:["#3E5A86","#2E3E5E","#6B4A2E","#4A4A40","#7A6A4A","#5A3A2A"],
+    rug:["#C8642E","#C9962E","#7A8A3A","#6A3E7A"],
+    facades:["#BDB8AE","#C9C4BA","#B0ABA0","#D2CDC2","#A8A398","#C2BBAE"],
+    roofs:["#C8642E","#C9962E","#7A8A3A","#3E5A86","#8A4A2E"],
+    cars:["#C9962E","#C8642E","#7A8A3A","#5A3A2A","#E8DCC0","#3E5A86","#8E2520","#2E6E6E"],
+    seat:["#C8642E","#C8642E"],
+  },
+  harbour: {
+    id:"harbour", later:true, town:true, sea:true, sky:"#B4C9CF", hemi:["#F4F8FF","#6A7A70",0.58], sun:["#FFF6E8",0.76],
+    pal:{ ground:"#9DB088", lawn:"#AEC39A", path:"#E6E0D2", paving:"#C9B08C", hedge:"#6E8F74", hedgeTop:"#86A68A",
+          wall:"#F2EEE6", wallCap:"#5A6670", floorA:"#D8C29C", floorB:"#D0B890", plank:"#C2A67C", road:"#64666A" },
+    facades:["#8FA8B4","#A6BCC6","#7E98A6","#B8C8CE","#9AB0B8","#D8D2C4","#C9B08C"],
+    roofs:["#5A6670","#3E4A52","#B88A5A","#E8E4DA"],
+    seat:["#2E5A6E","#2E5A6E"],
+  },
+  cloud: {
+    id:"cloud", later:true, cloud:true, sky:"#C4CFE8", hemi:["#FFFFFF","#9AA2C0",0.6], sun:["#FFF6EC",0.7],
+    pal:{ ground:"#D2DAF0", lawn:"#A9C79C", path:"#F6F3EC", paving:"#ECE8F4", hedge:"#8EB89A", hedgeTop:"#A6CCAE",
+          wall:"#F7F5FB", wallCap:"#B8B0D8", floorA:"#ECE4F2", floorB:"#E4DCEE", plank:"#D8CEE6",
+          road:"#D6DAEC", kerb:"#BFE6FF", footpath:"#E8ECF6", line:"#9FD8FF", hedgeTop2:"#C8E6CE" },
+    shirts:["#F2F0F8","#B8C8F0","#F0C8D8","#C8E8D8","#F0E0B0","#D0C0F0","#A8D8F0","#FFFFFF","#E8B8C8"],
+    pants:["#8890B0","#6A7090","#B0B8D0","#5A6080","#9A88B8"],
+    rug:["#B8B0D8","#A8D8F0","#F0C8D8","#C8E8D8"],
+    cars:["#FFFFFF","#F0C8D8","#B8C8F0","#C8E8D8","#F0E0B0","#D0C0F0"],
+    seat:["#B8B0D8","#E8E0F8"],
+  },
+});
+const GLOW = "#BFE6FF", CHROME = "#C9CDD2", GILT = "#C9A24A";
+
+/* ── the town: buildings for each later era ── */
+function laterHeight(rnd, h){
+  const id = TH.id;
+  if (id === "deco") return h*1.5 + (rnd() < 0.12 ? 26 + rnd()*30 : 0);
+  if (id === "concrete") return h*1.3 + (rnd() < 0.14 ? 24 + rnd()*26 : 0);
+  return h*1.5 + (rnd() < 0.22 ? 28 + rnd()*46 : 0);
+}
+function laterBuilding(b, x, z, w, d, h0, facing, rnd, lod){
+  const [fx,fz] = facing, along = fx === 0, sx = along ? w : d, sz = along ? d : w;
+  const face = pick2(rnd, TH.facades), acc = pick2(rnd, TH.roofs), H = laterHeight(rnd, h0);
+  const fx0 = x + fx*(sx/2+0.05), fz0 = z + fz*(sz/2+0.05);
+  const strip = (y, h, wide, off=0, hex="#3E4650")=>bx(b, fx0 + (along?off:0), y, fz0 + (along?0:off), along?wide:0.2, h, along?0.2:wide, hex);
+  if (TH.id === "deco"){
+    // stepped setbacks, tall window strips between piers, a coloured band at the top
+    bx(b, x, 0, z, sx, H, sz, face);
+    bx(b, x, H-2.2, z, sx+0.3, 1.4, sz+0.3, acc);
+    if (lod) strip(2.4, H-5, w-2);
+    else { const n = Math.max(2, Math.floor(w/3.4)); for (let i=0;i<n;i++) strip(2.4, H-5, 1.4, -w/2 + w*(i+0.5)/n); strip(0, 3.4, 2.6, 0, "#2A2622"); }
+    if (H > 30){
+      bx(b, x, H, z, sx*0.72, H*0.22, sz*0.72, face);
+      bx(b, x, H*1.22, z, sx*0.42, H*0.14, sz*0.42, face);
+      if (H > 50) b.add(G.cone4, M(x, H*1.36+5, z, 3, 10, 3, Math.PI/4), GILT);
+    } else bx(b, x, H, z, sx*0.5, 2.4, sz*0.5, face);
+  } else if (TH.id === "concrete"){
+    // board-marked slabs with ribbon windows and a deep roof slab
+    bx(b, x, 0, z, sx, H, sz, face);
+    bx(b, x, H, z, sx+1.4, 1.2, sz+1.4, "#A8A398");
+    if (lod) strip(2.6, H-4, w-2);
+    else {
+      for (let y=3; y<H-2; y+=3.8) strip(y, 1.8, w-1.6);
+      if (H > 30) for (let y=4.6; y<H-2; y+=7.6) strip(y-0.6, 0.5, w+0.8, 0, acc);   // balcony fronts
+      bx(b, x, H+1.2, z, sx*0.3, 3, sz*0.3, "#9A958A");                              // lift motor room
+    }
+  } else {
+    // glass towers; now and then an old brick warehouse turned into flats
+    if (H < 26 && rnd() < 0.4){
+      const brick = pick2(rnd, ["#A4503C","#8E4A36","#B06A4E"]);
+      bx(b, x, 0, z, sx, h0, sz, brick);
+      if (!lod) for (let y=2.6; y<h0-2; y+=4) strip(y, 2.2, w-2, 0, "#2E3A40");
+      for (let k=0; k<3; k++) b.add(G.box, M(x + (along ? (k-1)*w/3 : 0), h0+1.4, z + (along ? 0 : (k-1)*w/3), along?w/3:sx, 0.6, along?sz:w/3, 0, along?0.5:0, along?0:0.5), "#5A5E62");
+      return;
+    }
+    bx(b, x, 0, z, sx, H, sz, face);
+    const lines = lod ? 2 : Math.min(8, Math.floor(H/7));
+    for (let i=1;i<=lines;i++) bx(b, x, H*i/(lines+1), z, sx+0.2, 0.4, sz+0.2, "#E8EEF0");
+    bx(b, x, H, z, sx-1, 1.6, sz-1, acc);
+    if (!lod) bx(b, x, 0, z, sx+0.4, 4, sz+0.4, "#D8D2C4");
+  }
+}
+function laterMass(b, x, zz, sx, sz, h, rnd, facing){
+  const H = laterHeight(rnd, h), face = pick2(rnd, TH.facades);
+  bx(b, x, 0, zz, sx, H, sz, face);
+  const [fx,fz] = facing, along = fx === 0;
+  bx(b, x + fx*(sx/2+0.05), 2.4, zz + fz*(sz/2+0.05), along?sx-1.6:0.2, H-4.4, along?0.2:sz-1.6, TH.id === "harbour" ? "#E8EEF0" : "#8A8074");
+  if (TH.id === "deco" && H > 30) bx(b, x, H, zz, sx*0.6, H*0.25, sz*0.6, face);
+}
+function laterLandmarks(){
+  if (TH.id === "deco") return { "3,3":"cinema", "6,3":"skyscraper", "8,6":"park", "1,6":"station", "9,3":"market", "4,11":"park", "7,10":"skyscraper", "10,1":"skyscraper" };
+  if (TH.id === "concrete") return { "3,3":"carpark", "6,3":"estate", "8,6":"park", "1,6":"estate", "9,3":"market", "4,11":"park", "7,10":"estate", "10,2":"carpark" };
+  return { "3,3":"skyscraper", "6,3":"park", "8,6":"skyscraper", "1,6":"market", "9,3":"skyscraper", "5,1":"skyscraper", "10,5":"park" };
+}
+function laterLandmark(b, kind, blk, rnd){
+  const cx = (blk.x1+blk.x2)/2, cz = (blk.z1+blk.z2)/2, W = blk.x2-blk.x1, D = blk.z2-blk.z1;
+  if (kind === "cinema"){
+    // a picture palace: stepped front, a tall sign blade and a lit canopy
+    bx(b, cx, 0, cz, W-16, 22, D-24, "#EFE3C8");
+    bx(b, cx, 22, cz, W-30, 6, D-40, "#E8D3B0");
+    bx(b, cx, 0, blk.z2-14, 46, 30, 8, "#F2E9D6");
+    for (let k=-2;k<=2;k++) bx(b, cx+k*8, 3, blk.z2-9.9, 1.6, 26, 0.4, "#C9A24A");
+    bx(b, cx, 30, blk.z2-14, 30, 4, 6, "#F2E9D6"); bx(b, cx, 34, blk.z2-14, 14, 4, 4, "#F2E9D6");
+    bx(b, cx-18, 12, blk.z2-8.6, 2, 30, 4, "#8E2520");                                      // the sign blade
+    for (let y=14; y<40; y+=4.2) bx(b, cx-18, y, blk.z2-6.5, 2.2, 2.6, 0.3, "#FFE9A8");
+    bx(b, cx, 7, blk.z2-6, 40, 1.4, 7, "#26262C"); bx(b, cx, 8.4, blk.z2-3, 38, 2, 0.4, "#FFE9A8");   // canopy and lights
+  } else if (kind === "skyscraper"){
+    const H = TH.id === "deco" ? 96 : 120;
+    if (TH.id === "deco"){
+      // a stepped tower with a sunburst crown and a needle
+      bx(b, cx, 0, cz, W-30, 30, D-30, "#E8DCC4");
+      bx(b, cx, 30, cz, W-50, H*0.45, D-50, "#EFE3C8");
+      for (let k=-3;k<=3;k++) bx(b, cx+k*((W-50)/7), 32, cz+(D-50)/2+0.1, 1.2, H*0.43, 0.3, "#3E4650");
+      bx(b, cx, 30+H*0.45, cz, W-66, H*0.25, D-66, "#F2E9D6");
+      for (let k=0;k<5;k++) bx(b, cx, 30+H*0.7+k*3.4, cz, (W-70)*(1-k*0.18), 3.4, (D-70)*(1-k*0.18), k%2 ? GILT : "#F2E9D6");
+      b.add(G.cone4, M(cx, 30+H*0.7+17+12, cz, 3, 24, 3, Math.PI/4), CHROME);
+    } else {
+      // two glass towers on a stone podium
+      bx(b, cx, 0, cz, W-20, 10, D-20, "#D8D2C4");
+      for (const [dx,dz,h] of [[-18,-10,H],[20,12,H*0.75]]){
+        bx(b, cx+dx, 10, cz+dz, 30, h, 30, "#8FA8B4");
+        for (let y=18; y<h; y+=12) bx(b, cx+dx, 10+y, cz+dz, 30.3, 0.5, 30.3, "#E8EEF0");
+        bx(b, cx+dx, 10+h, cz+dz, 24, 3, 24, "#5A6670");
+      }
+    }
+    for (let k=0;k<6;k++) tree(b, { x:blk.x1+6+rnd()*(W-12), y: rnd()<0.5 ? blk.z1+5+rnd()*4 : blk.z2-5-rnd()*4, r:3.4+rnd()*1.4, v:rnd(), k:0.3 }, false);
+  } else if (kind === "carpark"){
+    // a multi-storey car park: open decks on stubby columns
+    const w = W-16, d = D-20;
+    for (let k=0;k<5;k++){
+      bx(b, cx, k*4.6, cz, w, 0.9, d, "#B8B2A6");
+      if (k) for (let x=cx-w/2+3; x<cx+w/2; x+=12) for (const z of [cz-d/2+2, cz, cz+d/2-2]) bx(b, x, (k-1)*4.6+0.9, z, 1.4, 3.7, 1.4, "#A8A398");
+      bx(b, cx, k*4.6+0.9, cz+d/2, w, 1.2, 0.4, "#A8A398");
+    }
+    for (let i=0;i<14;i++) bx(b, cx-w/2+6+rnd()*(w-12), 4.6*(1+Math.floor(rnd()*4))+0.9, cz-d/2+6+rnd()*(d-12), 4.2, 1.6, 2.2, pick2(rnd, TH.cars));
+    bx(b, cx+w/2-6, 18.4, cz-d/2+6, 8, 5, 8, "#9A958A");
+  } else if (kind === "estate"){
+    // tower blocks on a lawn, with balconies in stripes
+    for (const [dx,dz] of [[-22,-14],[24,16]]){
+      const h = 56 + rnd()*20;
+      bx(b, cx+dx, 0, cz+dz, 26, h, 18, "#BDB8AE");
+      for (let y=3; y<h-2; y+=3.6){ bx(b, cx+dx, y, cz+dz+9.1, 24, 1.6, 0.3, "#3E4650"); bx(b, cx+dx, y-0.9, cz+dz+9.6, 24.5, 0.9, 1, pick2(rnd, ["#C8642E","#C9962E","#D2CDC2"])); }
+      bx(b, cx+dx, h, cz+dz, 10, 4, 8, "#A8A398");
+    }
+    for (let k=0;k<5;k++) tree(b, { x:blk.x1+8+rnd()*(W-16), y:blk.z1+8+rnd()*(D-16), r:3.6+rnd()*1.4, v:rnd(), k:0.2 }, false);
+  }
+}
+
+/* ── the waterfront (2020s): across the road is the harbour ── */
+function buildHarbour(group){
+  const b = new Batch(), deck = "#B88A5A", rnd = mulberry32(2020);
+  bx(b, 200, 0.03, 1080, 3200, 0.05, 860, "#6E9CAA");                         // the water
+  for (let i=0;i<220;i++){ const x = -900+rnd()*2200, z = 670+rnd()*600; bx(b, x, 0.09, z, 4+rnd()*8, 0.02, 0.4, "#9CC2CC"); }   // glints
+  bx(b, 200, 0, 651, 3200, 0.7, 7, deck);                                      // boardwalk
+  bx(b, 200, -1, 655, 3200, 1.7, 1, "#8A8478");                                // sea wall
+  for (let x=-700; x<1100; x+=3) bx(b, x, 0.7, 654.2, 0.15, 1.6, 0.15, "#5A6670");
+  bx(b, 200, 2.3, 654.2, 3200, 0.15, 0.25, "#C9CDD2");
+  for (let x=-640; x<1060; x+=36) if (Math.abs(x-200) > 80) tree(b, { x, y:648.5, r:3.2, v:(x*0.37)%1, k:0.1 }, false);
+  // wharves with boats tied up
+  for (const x of [-420, -220, 520, 760]){
+    bx(b, x, 0, 700, 10, 0.8, 90, deck);
+    for (let z=660; z<745; z+=10) for (const dx of [-5, 5]) b.add(G.cyl, M(x+dx, 0.5, z, 0.9, 2.2, 0.9), "#6B5038");
+    for (const [dx,z] of [[-12,690],[12,718],[-12,730]]){
+      const hull = pick2(rnd, ["#FFFFFF","#E8E4DA","#2E4A5A","#8E2520"]), L = 14+rnd()*8;
+      bx(b, x+dx, 0.1, z, 5, 1.8, L, hull); bx(b, x+dx, 1.9, z, 5.4, 0.3, L+0.4, "#B88A5A");
+      if (rnd() < 0.5){ bx(b, x+dx, 2.2, z+2, 0.3, 16, 0.3, "#E8E4DA"); b.add(G.box, M(x+dx, 9, z-1, 0.1, 12, 6, 0, 0, 0), "#F6F4EE"); }
+      else bx(b, x+dx, 2.2, z-1, 4, 2.6, L*0.45, "#F2F0EA");
+    }
+  }
+  // the ferry, waiting at its wharf
+  bx(b, 640, 0.1, 690, 12, 3, 40, "#F2F0EA"); bx(b, 640, 3.1, 692, 11, 4, 28, "#2E5A6E"); bx(b, 640, 3.1, 692, 11.2, 1.6, 28.2, "#3E4650");
+  bx(b, 640, 7.1, 692, 9, 0.6, 22, "#F2F0EA"); bx(b, 640, 7.7, 698, 2, 4, 2, "#E2B23A");
+  // the concert hall on the water: a glass hall under a folded timber roof
+  const hx = 200, hz = 770;
+  bx(b, hx, 0, hz, 160, 1.4, 110, "#D8D2C4");
+  bx(b, hx, 0, 700, 16, 1.2, 40, "#D8D2C4");                                    // the bridge out to it
+  for (const dx of [-7.6, 7.6]) bx(b, hx+dx, 1.2, 700, 0.3, 1.4, 40, "#C9CDD2");
+  bx(b, hx, 1.4, hz, 120, 12, 70, "#8FB0BC");
+  for (let x=hx-58; x<=hx+58; x+=6) bx(b, x, 1.4, hz+35.1, 0.4, 12, 0.3, "#E8EEF0");
+  for (let k=0;k<9;k++){
+    const x = hx-64+k*16, tilt = k%2 ? 0.24 : -0.24;
+    b.add(G.box, M(x, 16.5, hz, 16.6, 0.9, 82, 0, 0, tilt), k%2 ? "#C9A27A" : "#B88A5A");
+  }
+  bx(b, hx, 1.4, hz+40, 60, 0.4, 10, "#C9B08C");                                // terrace
+  for (let x=hx-26; x<=hx+26; x+=13){ b.add(G.cyl, M(x, 2.4, hz+41, 3, 0.2, 3), "#FFFFFF"); b.add(G.cyl, M(x, 4.6, hz+41, 0.2, 4.4, 0.2), "#5A6670"); b.add(G.cone8, M(x, 7.2, hz+41, 6, 1.2, 6), "#F2F0EA"); }
+  const m = b.mesh(false, true); m.geometry.computeBoundingSphere(); group.add(m);
+}
+
+/* ── the clouds: the campus on an island in the sky ── */
+function cloudPuff(b, x, y, z, s, rnd){
+  for (let k=0;k<4;k++) b.add(G.ico1, M(x + (k-1.5)*s*0.9, y + (k%2)*s*0.25, z + (rnd()-0.5)*s, s*(0.9+rnd()*0.5), s*(0.55+rnd()*0.3), s*(0.8+rnd()*0.4)), k%2 ? "#FFFFFF" : "#F1F3FA");
+}
+function skyIsland(b, x, y, z, r, rnd, pods){
+  b.add(G.cone6, M(x, y - r*0.9, z, r*2, r*1.8, r*2, rnd()*3, Math.PI), "#A8968A");
+  b.add(G.cyl6, M(x, y - 0.6, z, r*2.05, 1.4, r*2.05, rnd()*3), "#9A8A7E");
+  b.add(G.cyl6, M(x, y + 0.2, z, r*2.1, 0.6, r*2.1, rnd()*3), PAL.lawn);
+  if (pods){
+    // a practice pod: a white dome with a glowing ring of window
+    b.add(G.cyl, M(x, y+0.5+1.6, z, 9, 3.2, 9), "#FFFFFF");
+    b.add(G.ico1, M(x, y+3.6, z, 4.6, 3.2, 4.6), "#F6F4FB");
+    b.add(G.cyl, M(x, y+2.6, z, 9.3, 0.8, 9.3), GLOW);
+  }
+  const n = Math.floor(r/6);
+  for (let k=0;k<n;k++){
+    // trees sit on the island's top, not the ground far below
+    const a = rnd()*6.28, d = r*(0.45+rnd()*0.4), tx = x+Math.cos(a)*d, tz = z+Math.sin(a)*d, s = 2.6+rnd()*1.6;
+    bx(b, tx, y+0.5, tz, s*0.2, s*0.9, s*0.2, "#6B5038");
+    b.add(G.ico, M(tx, y+0.5+s*1.55, tz, s*2.1, s*1.9, s*2.1, a), pick2(rnd, ["#9CC8A0","#F0C8D8","#B8D6A8"]));
+  }
+}
+function buildCloudWorld(group){
+  const b = new Batch(), rnd = mulberry32(777);
+  // the island under the campus and the road: earth tiers narrowing downward
+  for (let i=0;i<6;i++){
+    bx(b, 200, -(i+1)*8, 346, 396-i*56, 8, 506-i*64, i%2 ? "#9A8A7E" : "#A8968A");
+  }
+  b.add(G.cone4, M(200, -48-60, 346, 120, 120, 150, Math.PI/4, Math.PI), "#8E7E72");
+  bx(b, 200, -0.6, 346, 398, 0.62, 508, PAL.lawn);
+  for (const [x,z,lx,lz] of [[200,91,398,0.6],[200,601,398,0.6],[0.5,346,0.6,508],[399.5,346,0.6,508]]) bx(b, x, -0.3, z, lx, 0.5, lz, GLOW);
+  // the skyway: the road becomes a bridge of light, lit along both edges
+  bx(b, 200, -1.6, 618, 3200, 1.4, 52, "#C9CEE2");
+  for (const z of [597.4, 638.6]) bx(b, 200, 0.2, z, 3200, 0.5, 0.5, GLOW);
+  for (let x=-1200; x<1600; x+=60) if (Math.abs(x-200) > 210){ b.add(G.cone6, M(x, -16, 618, 10, 26, 10, 0, Math.PI), "#B8BCD4"); }
+  // a strip of island across the skyway, with practice pods
+  for (const [x0,x1] of [[-180,170],[230,600]]){
+    const cx = (x0+x1)/2, w = x1-x0;
+    bx(b, cx, -10, 675, w, 10, 50, "#A8968A"); bx(b, cx, -0.4, 675, w+2, 0.5, 52, PAL.lawn);
+    bx(b, cx, -0.2, 649.5, w, 0.4, 3, PAL.footpath);
+    for (let x=x0+20; x<x1-10; x+=46){
+      b.add(G.cyl, M(x, 1.6, 676, 12, 3.2, 12), "#FFFFFF"); b.add(G.ico1, M(x, 3.2, 676, 6, 4.4, 6), "#F6F4FB"); b.add(G.cyl, M(x, 2.4, 676, 12.3, 0.9, 12.3), GLOW);
+      tree(b, { x:x+18, y:668+rnd()*16, r:3.4, v:rnd(), k:0.2 }, false);
+    }
+  }
+  // islands drifting all around, some joined to the campus by walkways of light
+  const isles = [];
+  for (let i=0;i<46;i++){
+    const a = rnd()*Math.PI*2, d = 330 + rnd()*700, x = 200 + Math.cos(a)*d*1.15, z = 350 + Math.sin(a)*d;
+    if (z > 560 && z < 720 && Math.abs(x-200) < 900) continue;
+    isles.push([x, -8 + rnd()*46, z, 14 + rnd()*26]);
+  }
+  for (const [x,y,z,r] of isles) skyIsland(b, x, y, z, r, rnd, rnd() < 0.6);
+  const near = isles.slice().sort((p,q)=>Math.hypot(p[0]-200,p[2]-346)-Math.hypot(q[0]-200,q[2]-346)).slice(0, 6);
+  for (const [x,y,z] of near){
+    const ex = clamp(x, 6, 394), ez = clamp(z, 96, 596), dx = x-ex, dz = z-ez, len = Math.hypot(dx, dz), dy = y;
+    b.add(G.box, M((x+ex)/2, dy/2, (z+ez)/2, 2.4, 0.4, len, Math.atan2(dx, dz), -Math.atan2(dy, len)), GLOW);
+  }
+  // clouds below and far off
+  for (let i=0;i<90;i++){
+    const a = rnd()*Math.PI*2, d = 120 + rnd()*1100;
+    cloudPuff(b, 200 + Math.cos(a)*d*1.2, -40 - rnd()*60, 350 + Math.sin(a)*d, 14 + rnd()*22, rnd);
+  }
+  for (let i=0;i<24;i++){ const a = rnd()*Math.PI*2, d = 600 + rnd()*700; cloudPuff(b, 200 + Math.cos(a)*d, 30 + rnd()*70, 350 + Math.sin(a)*d, 18 + rnd()*20, rnd); }
+  const m = b.mesh(false, true); m.geometry.computeBoundingSphere(); group.add(m);
+}
+
+/* ── the street ── */
+function laterStreet(b){
+  const id = TH.id;
+  if (id !== "cloud"){
+    for (let x=-1400; x<1800; x+=13) if (Math.abs(x-200) > 14) bx(b, x, 0.18, 618, 7, 0.03, 0.7, PAL.line);
+    for (let i=0;i<7;i++) bx(b, 200, 0.18, 601.5+i*5.3, 14, 0.03, 2.6, PAL.line);
+  }
+  if (id === "deco") for (const z of [625.5, 627.5, 631.5, 633.5]) bx(b, 200, 0.2, z, 3200, 0.05, 0.25, "#4A4844");
+  for (let x=-600; x<1000; x+=46){
+    if (Math.abs(x-200) < 20) continue;
+    if (id === "deco"){
+      // fluted post, a stepped collar, a frosted globe
+      bx(b, x, 0.35, 588.5, 0.7, 1.4, 0.7, "#26262C"); bx(b, x, 1.7, 588.5, 0.4, 8.5, 0.4, "#26262C");
+      bx(b, x, 10.2, 588.5, 1.0, 0.5, 1.0, GILT);
+      b.add(G.ico1, M(x, 11.6, 588.5, 1.3, 1.3, 1.3), "#FFF2C8");
+    } else if (id === "concrete"){
+      bx(b, x, 0.35, 588.5, 0.6, 13, 0.6, "#A8A398");
+      bx(b, x, 13.3, 590.5, 0.5, 0.5, 4.5, "#A8A398");
+      bx(b, x, 12.8, 592.4, 1.2, 0.5, 2.2, "#FFB866");                         // sodium orange
+    } else if (id === "harbour"){
+      bx(b, x, 0.35, 588.5, 0.35, 10, 0.35, "#5A6670");
+      bx(b, x, 10.3, 589.8, 0.6, 0.3, 3.2, "#5A6670"); bx(b, x, 10.1, 590.8, 0.5, 0.2, 1.2, "#F6F4EE");
+      if ((x/46|0) % 2) tree(b, { x: x+23, y:592, r:3, v:0.4, k:0.1 }, false);
+    } else {
+      // floating orbs over the skyway
+      b.add(G.ico1, M(x, 9 + Math.sin(x)*1.2, 592, 1.4, 1.4, 1.4), "#FFF6D8");
+      b.add(G.cyl, M(x, 9 + Math.sin(x)*1.2, 592, 3.2, 0.2, 3.2), GLOW);
+    }
+  }
+}
+
+/* ── the campus grounds ── */
+function laterBoundary(b, x, z, lx, lz){
+  const along = lx > lz, n = along ? lx : lz, id = TH.id;
+  if (id === "deco"){
+    // a cream rendered wall with a chrome rail and stepped piers
+    bx(b, x, 0, z, along?lx:1.4, 2.4, along?1.4:lz, "#EFE3C8");
+    bx(b, x, 2.4, z, along?lx:1.6, 0.35, along?1.6:lz, "#26262C");
+    for (const y of [3.2, 4.4]) bx(b, x, y, z, along?lx:0.25, 0.22, along?0.25:lz, CHROME);
+    for (let t=-n/2; t<=n/2; t+=24){ const px = x+(along?t:0), pz = z+(along?0:t); bx(b, px, 0, pz, 2.6, 5, 2.6, "#E8D3B0"); bx(b, px, 5, pz, 1.8, 1.2, 1.8, "#E8D3B0"); bx(b, px, 6.2, pz, 1.0, 0.8, 1.0, GILT); }
+    for (let t=-n/2; t<n/2; t+=2) bx(b, x+(along?t:0), 2.75, z+(along?0:t), 0.15, 1.9, 0.15, CHROME);
+  } else if (id === "concrete"){
+    // a board-marked concrete wall in panels
+    bx(b, x, 0, z, along?lx:1.6, 3.4, along?1.6:lz, "#BDB8AE");
+    for (let t=-n/2; t<n/2; t+=6) bx(b, x+(along?t:0), 0, z+(along?0:t), along?0.3:1.8, 3.5, along?1.8:0.3, "#A8A398");
+    bx(b, x, 3.4, z, along?lx:2.2, 0.5, along?2.2:lz, "#C9C4BA");
+  } else if (id === "harbour"){
+    // timber planters behind a glass balustrade
+    bx(b, x, 0, z, along?lx:2.6, 1.3, along?2.6:lz, "#B88A5A");
+    bx(b, x, 1.3, z, along?lx-0.4:2.2, 0.3, along?2.2:lz-0.4, "#6E8F74");
+    for (let t=-n/2+2; t<n/2-1; t+=7) b.add(G.ico, M(x+(along?t:0), 2.4, z+(along?0:t), 3, 2.4, 3, t), "#7E9E80");
+    bx(b, x, 1.3, z+(along?1.4:0), along?lx:0.15, 2.4, along?0.15:lz, "#BFD8E0");
+  } else {
+    // the island's edge: a rail of light on silver posts
+    for (let t=-n/2; t<=n/2; t+=5) bx(b, x+(along?t:0), 0, z+(along?0:t), 0.25, 2.4, 0.25, CHROME);
+    bx(b, x, 2.4, z, along?lx:0.5, 0.4, along?0.5:lz, GLOW);
+  }
+}
+function laterGrounds(b){
+  bx(b, 200, 0, 346, 384, 0.12, 492, PAL.lawn);
+  laterBoundary(b, 200, 100, 386, 2.8); laterBoundary(b, 8, 346, 2.8, 494); laterBoundary(b, 392, 346, 2.8, 494);
+  laterBoundary(b, 99, 592, 182, 2.8); laterBoundary(b, 301, 592, 182, 2.8);
+  // gateposts
+  for (const x of [188, 212]){
+    if (TH.id === "deco"){ for (let k=0;k<4;k++) bx(b, x, k*2.6, 592, 3.8-k*0.6, 2.6, 3.8-k*0.6, k%2 ? "#E8D3B0" : "#EFE3C8"); bx(b, x, 10.4, 592, 0.8, 2.4, 0.8, GILT); }
+    else if (TH.id === "concrete"){ bx(b, x, 0, 592, 3, 9, 5, "#BDB8AE"); bx(b, x, 9, 592, 3.6, 0.6, 5.6, "#A8A398"); }
+    else if (TH.id === "harbour"){ bx(b, x, 0, 592, 1.4, 8, 3.4, "#B88A5A"); bx(b, x, 0, 592, 1.6, 0.6, 3.6, "#5A6670"); }
+    else { bx(b, x, 0, 592, 0.6, 7, 0.6, CHROME); b.add(G.ico1, M(x, 8, 592, 1.4, 1.4, 1.4), GLOW); }
+  }
+  if (TH.id === "cloud") for (let k=0;k<=12;k++){ const a = k/12*Math.PI; b.add(G.box, M(200 + Math.cos(a)*12, 7 + Math.sin(a)*8, 592, 1.2, 1.2, 0.5, 0, 0, a), GLOW); }   // an arch of light
+  // paths
+  bx(b, 200, 0.1, 569, 8, 0.2, 46, PAL.path);
+  bx(b, 200, 0.1, 562.5, 244, 0.2, 9, PAL.path);
+  bx(b, 84, 0.1, 383, 10, 0.2, 362, PAL.path);
+  bx(b, 316, 0.1, 383, 10, 0.2, 362, PAL.path);
+  bx(b, 200, 0.1, 207, 372, 0.2, 10, PAL.path);
+  slab(b, COURT, 0.1, 0.3, PAL.paving);
+  if (TH.id === "deco"){
+    // terrazzo with brass strips and sunbursts at the four corners
+    for (let x=COURT.x+13; x<COURT.x+COURT.w; x+=13) bx(b, x, 0.4, COURT.y+COURT.h/2, 0.2, 0.02, COURT.h, GILT);
+    for (const [x,z] of [[160,264],[240,264],[160,456],[240,456]]){
+      b.add(G.cyl, M(x, 0.42, z, 9, 0.04, 9), "#26262C");
+      for (let k=0;k<12;k++){ const a = k/12*Math.PI*2; b.add(G.box, M(x+Math.sin(a)*3, 0.46, z+Math.cos(a)*3, 0.35, 0.03, 5, a), GILT); }
+    }
+  } else if (TH.id === "concrete"){
+    for (let x=COURT.x+6; x<COURT.x+COURT.w; x+=6) bx(b, x, 0.4, COURT.y+COURT.h/2, 0.18, 0.02, COURT.h, "#A8A398");
+    for (let z=COURT.y+6; z<COURT.y+COURT.h; z+=6) bx(b, COURT.x+COURT.w/2, 0.4, z, COURT.w, 0.02, 0.18, "#A8A398");
+    for (const [x,z] of [[158,262],[242,262],[158,452],[242,452]]){ bx(b, x, 0.4, z, 8, 2.4, 8, "#BDB8AE"); tree(b, { x, y:z, r:4.2, v:0.3, k:0.2 }); }
+  } else if (TH.id === "harbour"){
+    for (let x=COURT.x+2; x<COURT.x+COURT.w; x+=2) bx(b, x, 0.4, COURT.y+COURT.h/2, 0.12, 0.02, COURT.h, "#B89E7A");
+    for (const [x,z] of [[158,262],[242,262],[158,452],[242,452]]){ bx(b, x, 0.4, z, 7, 1.4, 7, "#B88A5A"); tree(b, { x, y:z, r:4.2, v:0.6, k:0.2 }); }
+  } else {
+    for (let x=COURT.x+10; x<COURT.x+COURT.w; x+=10) bx(b, x, 0.4, COURT.y+COURT.h/2, 0.2, 0.03, COURT.h, GLOW);
+    for (const [x,z] of [[158,262],[242,262],[158,452],[242,452]]){ b.add(G.ico1, M(x, 6, z, 4.2, 4.2, 4.2), "#F0C8D8"); bx(b, x, 0.4, z, 0.5, 5, 0.5, "#8A7A70"); }
+  }
+  for (const [x,z] of [[156,330],[156,390],[244,330],[244,390]]){
+    const c = TH.id === "concrete" ? "#BDB8AE" : TH.id === "cloud" ? "#FFFFFF" : PAL.wood;
+    bx(b, x, 0.4, z, 2.4, 1.4, 11, c); bx(b, x + (x<200?-1.2:1.2), 1.8, z, 0.5, 2, 11, c);
+  }
+}
+function laterCafe(b){
+  const [kx,kz] = KIOSK, id = TH.id;
+  if (id === "deco"){
+    // a streamlined milk bar: a rounded end, speed lines, a neon band
+    bx(b, kx-3, 0.4, kz, 16, 6, 12, "#F2E9D6"); b.add(G.cyl, M(kx+5, 3.4, kz, 12, 6, 12), "#F2E9D6");
+    for (const y of [1.6, 2.4, 3.2]){ bx(b, kx-3, y, kz+6.05, 16, 0.25, 0.1, "#2E6E6E"); }
+    bx(b, kx-3, 6.4, kz, 17, 0.5, 13, "#2E6E6E"); b.add(G.cyl, M(kx+5, 6.65, kz, 13, 0.5, 13), "#2E6E6E");
+    bx(b, kx-3, 7, kz, 6, 3, 1, "#F2E9D6"); bx(b, kx-3, 7.5, kz+0.55, 5, 1.6, 0.1, "#E0607A");
+    for (const [dx,dz] of [[-16,14],[16,14],[-16,-12],[16,-12]]){ b.add(G.cyl, M(kx+dx, 2.4, kz+dz, 3.4, 0.2, 3.4), CHROME); b.add(G.cyl, M(kx+dx, 1.2, kz+dz, 0.3, 2.2, 0.3), CHROME); for (const cx of [-2.4, 2.4]) b.add(G.cyl, M(kx+dx+cx, 1.3, kz+dz, 1.6, 0.4, 1.6), "#8E2520"); }
+  } else if (id === "concrete"){
+    // a canteen: a concrete box with a long orange fascia and plastic chairs
+    bx(b, kx, 0.4, kz, 22, 5, 14, "#C9C4BA"); bx(b, kx, 5.4, kz, 24, 1.4, 16, "#C8642E");
+    bx(b, kx, 0.4, kz+7.05, 16, 3.4, 0.2, "#3E4650");
+    for (const [dx,dz] of [[-18,14],[18,14],[-18,-12],[18,-12]]){ bx(b, kx+dx, 2, kz+dz, 5, 0.3, 3, "#E8DCC0"); bx(b, kx+dx, 0.4, kz+dz, 0.4, 1.6, 0.4, "#5A5A5A"); for (const cx of [-3.2, 3.2]) bx(b, kx+dx+cx, 0.4, kz+dz, 1.6, 2.4, 1.6, ["#C8642E","#C9962E","#7A8A3A"][(dx>0)+(dz>0)*2+(cx>0)&1 ? 0 : 1]); }
+  } else if (id === "harbour"){
+    // a coffee cart under a big umbrella, with stools and a queue's worth of milk crates
+    bx(b, kx, 0.4, kz, 8, 3.4, 5, "#2E5A6E"); bx(b, kx, 3.8, kz, 8.4, 0.3, 5.4, "#B88A5A");
+    for (const dx of [-3, 3]) b.add(G.cyl, M(kx+dx, 1, kz-2.6, 2, 2, 0.4, 0, Math.PI/2), "#1E1E1E");
+    b.add(G.cyl, M(kx, 5.5, kz, 0.3, 7, 0.3), "#5A6670"); b.add(G.cone8, M(kx, 9.4, kz, 14, 1.8, 14), "#F2EEE6");
+    for (const [dx,dz] of [[-16,14],[16,14],[-16,-12],[16,-12]]){ bx(b, kx+dx, 0.4, kz+dz, 6, 2.6, 2.4, "#B88A5A"); for (const cx of [-3, 3]) bx(b, kx+dx+cx, 0.4, kz+dz+2.6, 1.4, 1.8, 1.4, "#5A6670"); }
+  } else {
+    // a tea room on a floating disc, its roof a little cloud
+    b.add(G.cyl, M(kx, 3, kz, 18, 0.6, 18), "#FFFFFF"); b.add(G.cyl, M(kx, 2.7, kz, 18.4, 0.3, 18.4), GLOW);
+    b.add(G.cyl, M(kx, 5, kz, 12, 4, 12), "#F6F4FB");
+    cloudPuff(b, kx, 9, kz, 6, mulberry32(9));
+    for (const [dx,dz] of [[-18,14],[18,14],[-18,-12],[18,-12]]){ b.add(G.cyl, M(kx+dx, 2.4, kz+dz, 3.4, 0.3, 3.4), "#FFFFFF"); b.add(G.cyl, M(kx+dx, 1.2, kz+dz, 0.3, 2.2, 0.3), CHROME); b.add(G.ico1, M(kx+dx, 2.8, kz+dz, 0.5, 0.5, 0.5), "#F0C8D8"); }
+  }
+}
+function laterFountain(b){
+  const [kx,kz] = KIOSK, id = TH.id;
+  if (id === "deco"){
+    for (let k=0;k<3;k++) b.add(G.cyl6, M(kx, 0.6+k*1.4, kz, 18-k*6, 1.4, 18-k*6), k%2 ? "#E8D3B0" : "#EFE3C8");
+    b.add(G.cyl6, M(kx, 1.4, kz, 15.5, 0.7, 15.5), "#8FB4BE");
+    bx(b, kx, 4.6, kz, 1, 4, 1, GILT); for (let k=0;k<8;k++){ const a = k/8*Math.PI*2; b.add(G.box, M(kx+Math.sin(a)*1.4, 7.6, kz+Math.cos(a)*1.4, 0.3, 2.6, 0.3, 0, Math.cos(a)*0.6, -Math.sin(a)*0.6), "#BFE0EA"); }
+  } else if (id === "concrete"){
+    bx(b, kx, 0.4, kz, 20, 1.4, 20, "#BDB8AE"); bx(b, kx, 1.4, kz, 18, 0.5, 18, "#8FB4BE");
+    for (const [dx,dz,h] of [[-4,-3,6],[3,2,9],[-1,5,4],[5,-5,5]]) bx(b, kx+dx, 1.4, kz+dz, 3.4, h, 3.4, "#C9C4BA");
+  } else if (id === "harbour"){
+    bx(b, kx, 0.38, kz, 22, 0.08, 22, "#9AB0B8");
+    for (let i=0;i<5;i++) for (let j=0;j<5;j++) bx(b, kx-8+i*4, 0.4, kz-8+j*4, 0.3, 1.2+((i+j)%3)*0.8, 0.3, "#D8EEF4");
+  } else {
+    b.add(G.cyl, M(kx, 0.5, kz, 14, 0.6, 14), "#FFFFFF");
+    b.add(G.ico1, M(kx, 7, kz, 3.2, 3.2, 3.2), "#8FC8E0");               // a ball of water, hanging in the air
+    for (const r of [5.5, 7]) b.add(G.cyl, M(kx, 7, kz, r, 0.15, r, 0, r*0.1), GLOW);
+  }
+}
+// the front of the house: an entrance canopy over the door
+function laterFrontage(b){
+  const z = 549.5, id = TH.id;
+  if (id === "deco"){
+    // stepped piers either side of the door, a stepped lintel, a gilt sunburst
+    for (const sx of [-1, 1]) for (let k=0;k<3;k++) bx(b, 170+sx*(5.6+k*1.4), 0, z+0.8, 1.4, 10-k*2.2, 1.6, k%2 ? "#E8D3B0" : "#F2E9D6");
+    for (let k=0;k<3;k++) bx(b, 170, 10+k*1.3, z+0.8, 12.6-k*3.4, 1.3, 1.6, k%2 ? "#E8D3B0" : "#F2E9D6");
+    for (let k=-3;k<=3;k++) b.add(G.box, M(170+Math.sin(k*0.35)*2, 14+Math.cos(k*0.35)*2, z+1.7, 0.35, 2.6, 0.2, 0, 0, -k*0.35), GILT);
+    bx(b, 170, 6.4, z+3, 14, 0.6, 5, "#26262C"); for (let k=0;k<3;k++) bx(b, 170, 7+k*0.5, z+5.4, 14-k*0.6, 0.15, 0.1, CHROME);
+  } else if (id === "concrete"){
+    bx(b, 170, 6.5, z+3, 22, 1.4, 8, "#BDB8AE"); for (const dx of [-9, 9]) bx(b, 170+dx, 0, z+6, 1.2, 6.5, 1.2, "#A8A398");
+    bx(b, 170, 7.9, z+6.6, 12, 1.4, 0.3, "#C8642E");
+  } else if (id === "harbour"){
+    bx(b, 170, 7, z+3.4, 24, 0.5, 9, "#B88A5A"); for (let x=160; x<=180; x+=2.5) bx(b, x, 6.6, z+3.4, 0.4, 0.4, 9, "#C9A27A");
+    for (const dx of [-11, 11]) bx(b, 170+dx, 0, z+7.4, 0.4, 7, 0.4, "#5A6670");
+  } else {
+    for (let k=0;k<=14;k++){ const a = k/14*Math.PI; b.add(G.box, M(170 + Math.cos(a)*7, 1 + Math.sin(a)*8, z+2, 1, 1, 0.5, 0, 0, a), GLOW); }
+  }
+}
+// the back building, each era's showpiece
+function buildLaterLibrary(b){
+  const r = LIB, cx = r.x+r.w/2, front = r.y+r.h, id = TH.id;
+  slab(b, r, 0, FLOOR_Y, id === "cloud" ? "#ECE8F4" : "#D9C8A6");
+  if (id === "deco"){
+    // the radio studio: a stepped block with vertical fins, a central tower and a mast
+    const H = 14;
+    bx(b, cx, 0, r.y+r.h/2, r.w, H, r.h, "#F2E9D6");
+    bx(b, cx, H-1.8, r.y+r.h/2, r.w+0.6, 1, r.h+0.6, "#26262C");
+    for (let x=r.x+6; x<r.x+r.w-4; x+=6) if (Math.abs(x-cx) > 14) bx(b, x, 2, front+0.25, 1.2, H-3, 0.5, "#E8D3B0");
+    for (let x=r.x+9; x<r.x+r.w-4; x+=6) if (Math.abs(x-cx) > 14){ bx(b, x, 2.4, front+0.12, 3.2, 3.6, 0.2, "#3E4650"); bx(b, x, 7.6, front+0.12, 3.2, 3.6, 0.2, "#3E4650"); }
+    const tz = r.y+r.h/2+4;
+    bx(b, cx, 0, tz, 22, 24, 22, "#EFE3C8"); bx(b, cx, 24, tz, 16, 6, 16, "#E8D3B0"); bx(b, cx, 30, tz, 10, 5, 10, "#EFE3C8");
+    for (let k=-2;k<=2;k++) bx(b, cx+k*3.6, 4, tz+11.1, 1.4, 19, 0.3, "#3E4650");
+    bx(b, cx, 20, tz+11.2, 14, 2.4, 0.3, "#26262C"); bx(b, cx, 20.4, tz+11.4, 12, 1.6, 0.1, GILT);
+    // the mast: a lattice of struts with a red light on top
+    const mz = tz, m0 = 35, mh = 34;
+    for (let k=0;k<4;k++){ const a = k*Math.PI/2+Math.PI/4; bx(b, cx+Math.sin(a)*1.6*(1-0)*0.6, m0, mz+Math.cos(a)*1.6*0.6, 0.3, mh, 0.3, "#8E2520"); }
+    for (let y=m0+2; y<m0+mh; y+=3) bx(b, cx, y, mz, 2.2-(y-m0)/mh, 0.2, 2.2-(y-m0)/mh, "#E8E0CC");
+    b.add(G.ico1, M(cx, m0+mh+0.6, mz, 0.9, 0.9, 0.9), "#FF5A4A");
+    for (const sx of [-1, 1]) bx(b, cx+sx*8, 1.6, front+6, 4, 0.3, 4, GILT);
+    bx(b, cx, 0, front+3.5, 26, 0.6, 7, "#E8D3B0");
+  } else if (id === "concrete"){
+    // the practice tower: a tall slab of rooms with a lift shaft up the front
+    const H = 44, tw = 70, tz = r.y+r.h/2;
+    bx(b, cx, 0, tz, r.w, 8, r.h, "#C9C4BA");
+    for (let x=r.x+4; x<r.x+r.w-2; x+=8) bx(b, x, 2, front+0.1, 6, 3.6, 0.2, "#3E4650");
+    bx(b, cx, 8, tz-4, tw, H-8, 28, "#BDB8AE");
+    for (let y=11; y<H-1; y+=4.2){ bx(b, cx, y, tz+10.1, tw-2, 2.2, 0.3, "#3E4650"); for (let x=cx-tw/2+5; x<cx+tw/2; x+=5) bx(b, x, y-0.2, tz+10.3, 0.4, 2.6, 0.3, "#BDB8AE"); }
+    bx(b, cx+tw/2-6, 0, tz+12, 8, H+6, 6, "#A8A398");                                    // the lift shaft
+    for (let y=2; y<H+4; y+=4.2) bx(b, cx+tw/2-6, y, tz+15.1, 2.4, 3, 0.2, "#FFB866");
+    bx(b, cx, H, tz-4, tw+2, 2, 30, "#A8A398");
+    for (let x=cx-tw/2+2; x<cx+tw/2; x+=4) bx(b, x, H+2, tz-4, 0.3, 3, 28, "#8A8478");    // board marks on the parapet
+    bx(b, cx-tw/2+3, H, tz+4, 3, 8, 3, "#C8642E");                                     // the extract stack
+    bx(b, cx, 5.6, front+5, 30, 1, 10, "#BDB8AE"); for (const dx of [-13, 13]) bx(b, cx+dx, 0, front+9, 1.4, 5.6, 1.4, "#A8A398");
+  } else if (id === "harbour"){
+    // the glass practice tower: a stack of glass boxes with timber fins
+    const tz = r.y+r.h/2, H = 50;
+    bx(b, cx, 0, tz, r.w, 9, r.h, "#B88A5A");
+    for (let x=r.x+1; x<r.x+r.w; x+=1.6) bx(b, x, 0, front+0.1, 0.5, 9, 0.6, "#C9A27A");
+    for (let k=0;k<4;k++){
+      const y = 9 + k*10.25, off = (k%2 ? 4 : -4);
+      bx(b, cx+off, y, tz-2, 56, 10, 30, "#8FB0BC");
+      bx(b, cx+off, y+9.6, tz-2, 56.6, 0.6, 30.6, "#F2EEE6");
+      for (let x=cx+off-27; x<=cx+off+27; x+=3) bx(b, x, y, tz+13.1, 0.4, 9.6, 0.8, "#B88A5A");
+    }
+    bx(b, cx, 50, tz-2, 30, 2, 18, "#3E4A52");
+    for (let k=0;k<10;k++) bx(b, cx-12+k*2.6, 52, tz-2, 2.2, 0.3, 14, "#2E3A52");      // solar panels
+  } else {
+    // the archive of every score: a white drum under a glass dome, ringed by floating halos
+    const tz = r.y+r.h/2;
+    bx(b, cx, 0, tz, r.w, 6, r.h, "#F6F4FB");
+    for (let x=r.x+6; x<r.x+r.w-4; x+=10) bx(b, x, 1.6, front+0.1, 6, 3, 0.2, "#B8C8F0");
+    b.add(G.cyl, M(cx, 10, tz, 40, 10, 40), "#FFFFFF");
+    b.add(G.ico1, M(cx, 15, tz, 20, 14, 20), "#BFDDF0");
+    for (const [y,r2,t] of [[20,48,0.1],[27,38,-0.15],[33,26,0.2]]) b.add(G.cyl, M(cx, y, tz, r2, 0.5, r2, 0, t), GLOW);
+    for (let k=0;k<5;k++){ const a = k/5*Math.PI*2; bx(b, cx+Math.sin(a)*30, 14+k*2, tz+Math.cos(a)*16, 2.2, 3, 0.4, "#F2EEE2", a); }   // floating pages
+  }
+  bx(b, cx, 4.2, front+0.8, 20, 2.2, 0.3, PAL.ink);
+  bx(b, cx, 4.6, front+0.98, 17, 1.4, 0.1, id === "cloud" ? GLOW : PAL.brass);
+}
+// the open-air stage in each later era
+function laterStage(b, X, Z, W, D, F, zb, zf){
+  const id = TH.id;
+  if (id === "deco"){
+    // a stepped proscenium: three receding frames, black and gold, a sunburst on top
+    for (let k=0;k<3;k++){
+      const w = W-2-k*3.4, h = 10-k*1.4, z = zb+1.2+k*1.6, c = k%2 ? "#26262C" : "#F2E9D6";
+      for (const sx of [-1, 1]) bx(b, X+sx*w/2, F, z, 1.4, h, 1.2, c);
+      bx(b, X, F+h, z, w+1.4, 1.4, 1.2, c);
+    }
+    bx(b, X, F, zb+0.5, W-2, 8, 0.6, "#2E3A4E");
+    for (let k=0;k<=12;k++){ const a = Math.PI*k/12; b.add(G.box, M(X+Math.cos(a)*3.4, F+11.6+Math.sin(a)*3.4, zb+1.2, 0.5, 4.6, 0.3, 0, 0, a-Math.PI/2), GILT); }
+    b.add(G.cyl, M(X, F+11.6, zb+1.3, 3.4, 0.4, 3.4, 0, Math.PI/2), GILT);
+    for (const sx of [-1, 1]){ bx(b, X+sx*(W/2+1.5), 0, zf, 0.5, 8, 0.5, "#26262C"); b.add(G.ico1, M(X+sx*(W/2+1.5), 8.8, zf, 1.1, 1.1, 1.1), "#FFF2C8"); }
+  } else if (id === "harbour"){
+    // a timber lattice canopy on slender steel posts
+    // over the back half only, so the players stay in view from above
+    const cz = zb + D*0.28, cd = D*0.56;
+    for (const [px,pz] of [[X-W/2+1, zb+1],[X+W/2-1, zb+1],[X-W/2+1, cz+cd/2-1],[X+W/2-1, cz+cd/2-1]]) bx(b, px, F, pz, 0.5, 9.4, 0.5, "#5A6670");
+    bx(b, X, F, zb+0.4, W-2, 7, 0.4, "#C9A27A");
+    for (let k=0;k<10;k++) b.add(G.box, M(X - W/2 + 1.5 + k*(W-3)/9, F+9.8 + Math.sin(k/9*Math.PI)*1.4, cz, 0.45, 0.5, cd+1.5, 0, 0.18), "#B88A5A");
+    for (const dz of [-cd/2+1, cd/2-1]) bx(b, X, F+9.4, cz+dz, W, 0.5, 0.5, "#9A7652");
+  } else if (id === "cloud"){
+    // a halo of light over the stage and three floating panels behind
+    for (let k=0;k<28;k++){ const a = k/28*Math.PI*2; b.add(G.box, M(X+Math.cos(a)*11, F+11, Z+Math.sin(a)*5.5, 2.6, 0.5, 0.6, -a+Math.PI/2), GLOW); }
+    for (const [dx,rot] of [[-9,0.3],[0,0],[9,-0.3]]) b.add(G.box, M(X+dx, F+5.5 + Math.abs(dx)*0.05, zb+1, 8, 8, 0.4, rot), dx ? "#F0E8FA" : "#F6F4FB");
+    b.add(G.cyl, M(X, 0.6, Z, W*0.55, 0.3, W*0.55), GLOW);
+  } else {
+    // 1970s: a coffered concrete shell
+    shellDome(b, X, zf-3, D-3, F, 10, 6, 5, 0.55, "#D2CDC2", "#C2BDB2", "#A8A398");
+    bx(b, X, F+11.4, zb+1.2, 12, 1.6, 0.4, "#C8642E");
+  }
+}
+function laterStageColours(){
+  if (TH.id === "deco") return ["#EFE3C8", "#F2E9D6", "#26262C", "#3A2A22"];
+  if (TH.id === "concrete") return ["#C9C4BA", "#D2CDC2", "#A8A398", "#9A8F80"];
+  if (TH.id === "harbour") return ["#B88A5A", "#C9A27A", "#5A6670", "#C9A27A"];
+  return ["#F6F4FB", "#FFFFFF", "#D8DCEC", "#E8E0F0"];
+}
+// the whole campus in a later era's dress
+function buildLaterCampus(b){
+  laterGrounds(b);
+  if (S.b.cafe) laterCafe(b); else laterFountain(b);
+  clefParterre(b); if (S.b.bandstand) addBandstand(b);
+  for (const t of GARDEN_W) tree(b, t);
+  for (const t of GARDEN_E) tree(b, t);
+  buildStudio(b, ROOM_SLOTS[0]);
+  for (let i=1;i<MAX_ROOMS;i++){
+    if (i < S.rooms) buildCell(b, ROOM_SLOTS[i], i);
+    else if (i !== S.rooms) for (const t of SLOT_TREES[i]) tree(b, t);
+  }
+  buildCorridors(b);
+  buildHouse(b);
+  laterFrontage(b);
+  if (S.b.hall) buildHall(b); else for (const t of HALL_TREES) tree(b, t);
+  if (S.b.dropoff) buildPark(b); else for (const t of PARK_TREES) tree(b, t);
+  if (S.b.library) buildLaterLibrary(b); else for (const t of LIB_TREES) tree(b, t);
+  if (S.b.metro) buildShed(b); else for (const t of SHED_TREES) tree(b, t);
+  buildLegends(b);
+  // the bus stop (a mooring mast in the clouds)
+  if (TH.id === "cloud"){ bx(b, BUS_PARK_X+16, 0.3, 588.5, 0.6, 14, 0.6, CHROME); b.add(G.ico1, M(BUS_PARK_X+16, 14.8, 588.5, 1.2, 1.2, 1.2), GLOW); }
+  else {
+    for (const x of [BUS_PARK_X+9, BUS_PARK_X+23]) bx(b, x, 0.3, 588.5, 0.4, 6, 0.4, "#3A342C");
+    bx(b, BUS_PARK_X+16, 6.3, 589, 16, 0.4, 4.5, TH.id === "concrete" ? "#C8642E" : TH.id === "deco" ? "#2E6E6E" : "#9DB0B8");
+    bx(b, BUS_PARK_X+16, 0.3, 587.6, 12, 1.6, 1.4, PAL.wood);
+  }
+  return b.mesh();
+}
+
+/* ── traffic ── */
+function laterVehicles(cb, bb){
+  const id = TH.id;
+  if (id === "deco"){
+    // long bonnets, running boards, big round wheels
+    cb.add(G.box, M(1.6, 2.0, 0, 5.4, 1.8, 3.8), "#FFFFFF");
+    cb.add(G.box, M(-2.0, 2.6, 0, 4.6, 3.0, 4.2), "#FFFFFF");
+    cb.add(G.box, M(-2.0, 3.4, 0, 4.7, 1.2, 4.3), "#3E4650");
+    cb.add(G.box, M(-0.4, 1.0, 0, 9.4, 0.3, 5.6), "#1E1E22");
+    cb.add(G.box, M(4.4, 2.2, 0, 0.3, 1.6, 2.6), CHROME);
+    for (const [x,z] of [[-3.2,-2.5],[3.0,-2.5],[-3.2,2.5],[3.0,2.5]]) cb.add(G.cyl, M(x, 1.2, z, 2.4, 0.8, 2.4, 0, Math.PI/2), "#1E1E1E");
+    // a cream and green motor bus with a rounded front
+    bb.add(G.box, M(-2, 4.6, 0, 44, 7.4, 11.4), "#2F5A44");
+    bb.add(G.cyl, M(20, 4.6, 0, 11.4, 7.4, 11.4), "#2F5A44");
+    bb.add(G.box, M(-2, 6.2, 0, 44.2, 2.4, 11.6), "#3E4650");
+    bb.add(G.box, M(-2, 8.4, 0, 44.2, 0.9, 11.6), "#EFE3C8");
+    bb.add(G.box, M(-2, 2.4, 0, 44.2, 0.8, 11.6), "#EFE3C8");
+    bb.add(G.box, M(-2, 8.9, 0, 42, 0.5, 10.4), "#EFE3C8");
+    bb.add(G.box, M(-14, 4.6, -5.8, 4, 6, 0.2), "#24382C");
+    bb.add(G.box, M(25.8, 3.6, 0, 0.4, 1.4, 6), CHROME);
+    for (const [x,z] of [[-14,-5.6],[16,-5.6],[-14,5.6],[16,5.6]]) bb.add(G.cyl, M(x, 1.6, z, 3.2, 1.2, 3.2, 0, Math.PI/2), "#1E1E1E");
+  } else if (id === "cloud"){
+    // hover pods: no wheels, a glowing skirt
+    cb.add(G.ico1, M(0, 2.6, 0, 5.2, 1.7, 2.6), "#FFFFFF");
+    cb.add(G.ico1, M(-0.6, 3.6, 0, 2.6, 1.3, 2.1), "#9FB8D8");
+    cb.add(G.cyl, M(0, 1.1, 0, 7, 0.3, 4, 0, 0), GLOW);
+    // the exam airship: an envelope with fins, a gondola beneath
+    bb.add(G.ico1, M(-6, 20, 0, 30, 8.5, 9), "#F6F4FB");
+    for (const [rx,s] of [[0,1],[Math.PI/2,1]]) bb.add(G.box, M(-33, 20, 0, 8, 0.6, 14, 0, rx), "#F0C8D8");
+    for (const x of [-20, -6, 8]){ const k = Math.sqrt(1 - Math.pow((x+6)/30, 2)); bb.add(G.cyl, M(x, 20, 0, 17.4*k, 0.6, 18.4*k, 0, 0, Math.PI/2), "#E8E0F8"); }
+    bb.add(G.box, M(-6, 5.6, 0, 30, 6, 9), "#FFFFFF");
+    bb.add(G.box, M(-6, 6.4, 0, 30.2, 2.2, 9.2), "#9FB8D8");
+    bb.add(G.box, M(-6, 2.4, 0, 30.4, 0.6, 9.4), GLOW);
+    for (const x of [-16, 4]) bb.add(G.box, M(x, 11.5, 0, 0.4, 5.8, 0.4), CHROME);
+    bb.add(G.box, M(-14, 5.4, -4.6, 3.6, 5, 0.2), "#B8B0D8");
+  } else {
+    // a 1970s hatchback or a 2020s electric car; a liveried bus
+    cb.add(G.box, M(0, 1.6, 0, 11, 2.4, 5.6), "#FFFFFF");
+    cb.add(G.box, M(-0.6, 3.6, 0, 6, 1.7, 5.0), id === "concrete" ? "#FFFFFF" : "#EDEDED");
+    cb.add(G.box, M(-0.6, 3.6, 0, 6.15, 1.1, 5.1), "#5A6670");
+    for (const [x,z] of [[-3.6,-2.6],[3.6,-2.6],[-3.6,2.6],[3.6,2.6]]) cb.add(G.cyl, M(x, 1.0, z, 2.0, 0.8, 2.0, 0, Math.PI/2), "#1E1E1E");
+    const body = id === "concrete" ? "#C8642E" : "#F2F0EA", band = id === "concrete" ? "#E8DCC0" : "#2E8A8A";
+    bb.add(G.box, M(0, 4.6, 0, 50, 7.4, 12), body);
+    bb.add(G.box, M(0, 6.2, 0, 50.2, 2.6, 12.2), "#2E3A44");
+    bb.add(G.box, M(0, 2.6, 0, 50.2, 1.2, 12.2), band);
+    bb.add(G.box, M(0, 8.5, 0, 48, 0.5, 11), id === "concrete" ? "#8A4A2E" : "#DCD8D0");
+    if (id === "harbour") bb.add(G.box, M(-4, 8.9, 0, 30, 1.2, 9), "#9AA4AA");        // the battery pack
+    else { bb.add(G.box, M(6, 8.9, 0, 10, 0.5, 6), "#E9E4D8"); bb.add(G.box, M(-14, 8.9, 0, 8, 0.5, 6), "#E9E4D8"); }
+    bb.add(G.box, M(-14, 4.6, -6.1, 4, 6, 0.2), "#2E3A44");
+    for (const [x,z] of [[-16,-5.6],[16,-5.6],[-16,5.6],[16,5.6]]) bb.add(G.cyl, M(x, 1.3, z, 2.6, 1.2, 2.6, 0, Math.PI/2), "#1E1E1E");
+  }
+}
+
 /* ══════════════════════════════════════════════════════════
    DOM UI
 ══════════════════════════════════════════════════════════ */
@@ -3957,7 +4703,7 @@ function renderHud(){
   $("recitalBtn").textContent = S.recitalCd>0 ? `Recital ${Math.ceil(S.recitalCd)}s` : `Recital ${fm$(rc)}`;
   const rdy = open ? readyCount() : 0;
   $("sendBtn").style.display = rdy ? "" : "none";
-  $("sendBtn").textContent = `${vehicle()==="bus" ? "🚌" : "🐎"} Send ${rdy} ready to exams`;
+  $("sendBtn").textContent = `${({bus:"🚌",airship:"🎈"})[vehicle()] || "🐎"} Send ${rdy} ready to exams`;
   $("buildDot").classList.toggle("on", anythingAffordable());
   $("officeDot").classList.toggle("on", canPrestige());
 }
@@ -3991,7 +4737,7 @@ function renderRoad(){
     if (!roadSeen.has(s.id)){ roadSeen.add(s.id); if (roadWasReady !== null) ticker(`🎓 ${s.name} has reached the LMusA year. Graduation is in sight.`); }
   }
   const ready = canPrestige(), nx = nextEraIndex(), fresh = nx === (S.era||0);
-  const dest = fresh ? "re-found the school" : `move to the ${ERAS[nx].label}`;
+  const dest = fresh ? "re-found the school" : "move to a new campus";
   const a = S.alumni;
   if (roadWasReady === false && ready) ticker(`🎓 ${need} graduates! You can now ${dest}. Tap the gold ribbon.`);
   roadWasReady = ready;
@@ -4009,7 +4755,7 @@ function renderRoad(){
   if (ready) title = `🎓 ${a} graduates: tap to ${dest}`;
   else {
     let pips = ""; for (let i=0;i<need;i++) pips += `<i class="${i<a?"on":""}"></i>`;
-    title = `<span class="pips">${pips}</span> grads → ${fresh ? "re-found" : ERAS[nx].label}`;
+    title = `<span class="pips">${pips}</span> LMusA grads → new campus`;
   }
   const key = title + "|" + leadTxt;
   if (key !== roadKey){ roadKey = key; $("roadT").innerHTML = title; $("roadLead").innerHTML = ready ? `+${a} legacy` : leadTxt; }
@@ -4147,7 +4893,7 @@ function renderLegacy(){
     <div class="era-tease ${fresh?"same":""}">
       <div class="era-year serif">${N.year || "?"}</div>
       <div><div class="era-name serif">${fresh ? "A fresh site for " + esc(N.name) : esc(N.name)}</div>
-      <div class="era-blurb">${fresh ? "The next era is still being built. You can start this one again on a bigger plot, with everything you've earned." : esc(N.blurb)}</div></div>
+      <div class="era-blurb">${fresh ? (cur === ERAS.length-1 ? "There's nowhere higher than the clouds. Start again on a fresh island, with everything you've earned." : "The next era is still being built. You can start this one again on a bigger plot, with everything you've earned.") : esc(N.blurb)}</div></div>
     </div>
     <ul class="era-take">
       <li><b>+${p.gain} Legacy</b>: each one adds 10% to all practice and exam fees, for good.</li>

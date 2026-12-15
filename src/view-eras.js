@@ -87,6 +87,7 @@ function topiary(b, x, z, s=1){
 
 /* ── the street and the town around the campus ── */
 function townhouse(b, x, z, w, d, h, face, roof, facing, rnd, mansard, lod=false){
+  if (TH.later) return laterBuilding(b, x, z, w, d, h, facing, rnd, lod);
   // facing: direction the front faces, as [fx,fz] (one of the axes)
   const [fx,fz] = facing, along = fx === 0;          // front runs along x when it faces ±z
   const sx = along ? w : d, sz = along ? d : w;
@@ -157,7 +158,7 @@ function townBlocks(){
 // a few blocks hold landmarks; keyed by the block's grid cell
 function landmarkAt(blk){
   const k = blk.i+","+blk.j, g = TH.id === "grand";
-  const L = g
+  const L = TH.later ? laterLandmarks() : g
     ? { "6,3":"opera", "3,3":"station", "8,6":"park", "1,6":"church", "9,3":"market", "4,11":"park", "7,10":"church" }
     : { "3,3":"church", "5,3":"park", "8,7":"market", "1,5":"park", "6,10":"church", "10,4":"park" };
   return L[k] || null;
@@ -181,6 +182,7 @@ function blockMass(b, x1, x2, z, d, facing, rnd, mans, alongX){
     let w = 28 + rnd()*20; if (t + w > x2 - 6) w = x2 - t;
     const h = mans ? 19 + rnd()*5 : 10 + rnd()*8, c = t + w/2;
     const x = alongX ? c : z, zz = alongX ? z : c, sx = alongX ? w : d, sz = alongX ? d : w;
+    if (TH.later){ laterMass(b, x, zz, sx, sz, h*0.85, rnd, facing); t += w; continue; }
     bx(b, x, 0, zz, sx, h, sz, pick2(rnd, TH.facades));
     bx(b, x + fx*(sx/2+0.05), 2.4, zz + fz*(sz/2+0.05), alongX?w-1.6:0.2, h-4.4, alongX?0.2:w-1.6, "#8A8074");
     const roof = pick2(rnd, TH.roofs);
@@ -190,7 +192,7 @@ function blockMass(b, x1, x2, z, d, facing, rnd, mans, alongX){
   }
 }
 function cityBlock(b, blk, rnd, lod){
-  const { x1, x2, z1, z2 } = blk, mans = TH.id === "grand", d = mans ? 20 : 16;
+  const { x1, x2, z1, z2 } = blk, mans = TH.id === "grand" || !!TH.later, d = mans ? 20 : 16;
   const lm = landmarkAt(blk);
   bx(b, (x1+x2)/2, 0, (z1+z2)/2, x2-x1, 0.3, z2-z1, lm === "park" ? "#9DAE84" : lm ? "#B5AD96" : "#A3A787");
   if (lm) return landmark(b, lm, blk, rnd);
@@ -210,6 +212,7 @@ function cityBlock(b, blk, rnd, lod){
   }
 }
 function landmark(b, kind, blk, rnd){
+  if (["cinema","skyscraper","carpark","estate"].includes(kind)) return laterLandmark(b, kind, blk, rnd);
   const cx = (blk.x1+blk.x2)/2, cz = (blk.z1+blk.z2)/2, W = blk.x2-blk.x1, D = blk.z2-blk.z1;
   const stone = TH.id === "grand" ? "#E6DCC6" : "#D6CAB0", slate = TH.id === "grand" ? "#5E6670" : "#4F5866";
   if (kind === "church"){
@@ -276,11 +279,12 @@ function landmark(b, kind, blk, rnd){
   }
 }
 function buildTown(group){
-  const rnd = mulberry32(TH.id === "grand" ? 4242 : 1830), mans = TH.id === "grand";
+  const rnd = mulberry32({ grand:4242, deco:1930, concrete:1970, harbour:2020 }[TH.id] || 1830), mans = TH.id === "grand" || !!TH.later, sea = !!TH.sea;
   const chunks = new Map(), at = (x,z)=>{ const k = Math.floor(x/240)+","+Math.floor(z/240); if (!chunks.has(k)) chunks.set(k, new Batch()); return chunks.get(k); };
   const farChunks = new Map(), atFar = (x,z)=>{ const k = Math.floor(x/240)+","+Math.floor(z/240); if (!farChunks.has(k)) farChunks.set(k, new Batch()); return farChunks.get(k); };
   // the rows facing the campus
   for (const r of townRows()){
+    if (sea && r.z === 662) continue;                                   // across the road is the harbour
     if (r.z !== undefined){
       for (let x = r.x1; x < r.x2; ){
         const w = mans ? 20 + rnd()*8 : 11 + rnd()*9;
@@ -302,15 +306,16 @@ function buildTown(group){
   const X1 = TOWN_XS[0], X2 = TOWN_XS[TOWN_XS.length-1], Z1 = TOWN_ZS[0], Z2 = TOWN_ZS[TOWN_ZS.length-1];
   for (const x of TOWN_XS){
     const segs = x > -38 && x < 444 ? [[Z1, 47], [683, Z2]] : [[Z1, 598], [638, Z2]];
-    for (const [a,c] of segs){ bx(atFar(x, (a+c)/2), x, 0, (a+c)/2, STREET_W, 0.16, c-a, PAL.road); for (const dx of [-STREET_W/2-1.2, STREET_W/2+1.2]) bx(atFar(x,(a+c)/2), x+dx, 0, (a+c)/2, 2.4, 0.3, c-a, PAL.footpath); }
+    for (let [a,c] of segs){ if (sea){ if (a >= 598) continue; c = Math.min(c, 598); } bx(atFar(x, (a+c)/2), x, 0, (a+c)/2, STREET_W, 0.16, c-a, PAL.road); for (const dx of [-STREET_W/2-1.2, STREET_W/2+1.2]) bx(atFar(x,(a+c)/2), x+dx, 0, (a+c)/2, 2.4, 0.3, c-a, PAL.footpath); }
   }
   for (const z of TOWN_ZS){
-    if (z === 598) continue;
+    if (z === 598 || (sea && z > 598)) continue;
     const segs = z > 47 && z < 683 ? [[X1, -38], [444, X2]] : [[X1, X2]];
     for (const [a,c] of segs) bx(atFar((a+c)/2, z), (a+c)/2, 0, z, c-a, 0.17, STREET_W, PAL.road);
   }
   // the blocks: full detail near the campus, simpler further out
   for (const blk of townBlocks()){
+    if (sea && blk.z1 > 598) continue;
     const cx = (blk.x1+blk.x2)/2, cz = (blk.z1+blk.z2)/2;
     const gap = Math.max(cx < 0 ? -cx : cx > 400 ? cx-400 : 0, cz < 100 ? 100-cz : cz > 600 ? cz-600 : 0);
     // phones get the cheap far town sooner: their WebGL memory is small, and a lost
@@ -321,6 +326,7 @@ function buildTown(group){
   // only the nearby town casts shadows (the sun's shadow box never reaches further)
   for (const fb of chunks.values()){ const m = fb.mesh(true, true); m.geometry.computeBoundingSphere(); group.add(m); }
   for (const fb of farChunks.values()){ const m = fb.mesh(false, true); m.geometry.computeBoundingSphere(); group.add(m); }
+  if (sea) buildHarbour(group);
 }
 function buildEraStreet(b){
   // cobbles: the road in faint stripes, no painted lines
@@ -578,10 +584,11 @@ function lyre(b, x, y, z, s, hex){
 function bandstand(b){
   const [X, Z] = BAND, W = STAGE_W, D = STAGE_D, F = BAND_FLOOR, x1 = X-W/2, x2 = X+W/2, zb = Z-D/2, zf = Z+D/2;
   const salon = TH.id === "salon", isGrand = TH.id === "grand";
-  const body = salon ? "#D9CDB3" : isGrand ? "#C2A98A" : "#D9D4CA";
-  const trim = salon ? "#E8DFCC" : isGrand ? "#E2D6BE" : "#ECE8DF";
-  const base = salon ? "#B9AD94" : isGrand ? "#8E7A62" : "#B8B2A6";
-  const floor = salon ? "#A9855E" : isGrand ? "#7A5A3E" : "#9A8F80";
+  let body = salon ? "#D9CDB3" : isGrand ? "#C2A98A" : "#D9D4CA";
+  let trim = salon ? "#E8DFCC" : isGrand ? "#E2D6BE" : "#ECE8DF";
+  let base = salon ? "#B9AD94" : isGrand ? "#8E7A62" : "#B8B2A6";
+  let floor = salon ? "#A9855E" : isGrand ? "#7A5A3E" : "#9A8F80";
+  if (TH.later) [body, trim, base, floor] = laterStageColours();
   // the platform: plinth, panelled front, cornice, boards, steps up the middle
   bx(b, X, 0, Z, W+1, 0.4, D+1, base);
   bx(b, X, 0.4, Z, W, F-0.7, D, body);
@@ -594,7 +601,7 @@ function bandstand(b){
   grand(b, STAGE_PIANO.x, STAGE_PIANO.z, STAGE_PIANO.yaw, STAGE_PIANO.scale, F);
   for (const [sx,sz] of STAGE_STOOLS){ bx(b, sx, F, sz-0.6, 1.4, 1.5, 1.4, "#5A3A28"); bx(b, sx, F+1.5, sz-1.3, 1.4, 1.6, 0.25, "#5A3A28"); }
   // front rail either side of the steps
-  const railC = salon ? "#F1EBDF" : isGrand ? "#2F4A3E" : "#9A958C";
+  const railC = salon ? "#F1EBDF" : isGrand ? "#2F4A3E" : TH.id === "deco" ? CHROME : TH.id === "cloud" ? GLOW : "#9A958C";
   for (const [ra, rb2] of [[x1+0.6, X-4], [X+4, x2-0.6]]){
     bx(b, (ra+rb2)/2, F+1.05, zf-0.45, rb2-ra, 0.25, 0.4, salon ? trim : railC);
     const step = salon ? 1.1 : 1.4;
@@ -637,8 +644,9 @@ function bandstand(b){
       bx(b, px + sx*1.2, F+13.8, pz, 2.4, 1.1, 0.1, "#9E2B25");
       gasLamp(b, X + sx*(W/2+1.6), zf+1.6, 7, false);
     }
-  } else {
-    // later: a plain concrete band shell
+  } else if (TH.later) laterStage(b, X, Z, W, D, F, zb, zf);
+  else {
+    // a plain concrete band shell
     shellDome(b, X, zf-3, D-3, F, 10, 6, 5, 0.55, "#F2EFE8", "#E8E4DB", null);
   }
 }

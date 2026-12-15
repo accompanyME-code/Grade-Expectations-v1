@@ -62,7 +62,7 @@ function renderHud(){
   $("recitalBtn").textContent = S.recitalCd>0 ? `Recital ${Math.ceil(S.recitalCd)}s` : `Recital ${fm$(rc)}`;
   const rdy = open ? readyCount() : 0;
   $("sendBtn").style.display = rdy ? "" : "none";
-  $("sendBtn").textContent = `${vehicle()==="bus" ? "🚌" : "🐎"} Send ${rdy} ready to exams`;
+  $("sendBtn").textContent = `${({bus:"🚌",airship:"🎈"})[vehicle()] || "🐎"} Send ${rdy} ready to exams`;
   $("buildDot").classList.toggle("on", anythingAffordable());
   $("officeDot").classList.toggle("on", canPrestige());
 }
@@ -96,7 +96,7 @@ function renderRoad(){
     if (!roadSeen.has(s.id)){ roadSeen.add(s.id); if (roadWasReady !== null) ticker(`🎓 ${s.name} has reached the LMusA year. Graduation is in sight.`); }
   }
   const ready = canPrestige(), nx = nextEraIndex(), fresh = nx === (S.era||0);
-  const dest = fresh ? "re-found the school" : `move to the ${ERAS[nx].label}`;
+  const dest = fresh ? "re-found the school" : "move to a new campus";
   const a = S.alumni;
   if (roadWasReady === false && ready) ticker(`🎓 ${need} graduates! You can now ${dest}. Tap the gold ribbon.`);
   roadWasReady = ready;
@@ -114,7 +114,7 @@ function renderRoad(){
   if (ready) title = `🎓 ${a} graduates: tap to ${dest}`;
   else {
     let pips = ""; for (let i=0;i<need;i++) pips += `<i class="${i<a?"on":""}"></i>`;
-    title = `<span class="pips">${pips}</span> grads → ${fresh ? "re-found" : ERAS[nx].label}`;
+    title = `<span class="pips">${pips}</span> LMusA grads → new campus`;
   }
   const key = title + "|" + leadTxt;
   if (key !== roadKey){ roadKey = key; $("roadT").innerHTML = title; $("roadLead").innerHTML = ready ? `+${a} legacy` : leadTxt; }
@@ -252,7 +252,7 @@ function renderLegacy(){
     <div class="era-tease ${fresh?"same":""}">
       <div class="era-year serif">${N.year || "?"}</div>
       <div><div class="era-name serif">${fresh ? "A fresh site for " + esc(N.name) : esc(N.name)}</div>
-      <div class="era-blurb">${fresh ? "The next era is still being built. You can start this one again on a bigger plot, with everything you've earned." : esc(N.blurb)}</div></div>
+      <div class="era-blurb">${fresh ? (cur === ERAS.length-1 ? "There's nowhere higher than the clouds. Start again on a fresh island, with everything you've earned." : "The next era is still being built. You can start this one again on a bigger plot, with everything you've earned.") : esc(N.blurb)}</div></div>
     </div>
     <ul class="era-take">
       <li><b>+${p.gain} Legacy</b>: each one adds 10% to all practice and exam fees, for good.</li>

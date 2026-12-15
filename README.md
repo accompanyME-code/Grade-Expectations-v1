@@ -19,9 +19,23 @@ clothes and instruments:
    pianos in the garrets, a fortepiano in the salon, a stagecoach to the exams.
 2. **1890s, The Grand Conservatoire**: a palace on a gas-lit boulevard, cloisters,
    a gilded hall, a horse-drawn omnibus. The saxophone arrives.
-3. 1930s Art Deco Academy, 1970s Concrete Arts Centre, 2020s Waterfront Campus,
-   and the Floating Conservatory (still to come; from the 1890s you can re-found
-   on a fresh site meanwhile).
+3. **1930s, The Art Deco Academy**: stepped towers and a picture palace, chrome
+   railings, a radio studio with a mast, a cream-and-green motor bus, hats. The
+   clarinet arrives.
+4. **1970s, The Concrete Arts Centre**: brutalist slabs, tower blocks and a
+   multi-storey car park, a practice tower with a lift shaft, orange plastic
+   chairs. Electric guitars (with amps) and drum kits.
+5. **2020s, The Waterfront Campus**: glass towers and old warehouses, and across
+   the road the harbour: a boardwalk, wharves and boats, a ferry, and a concert
+   hall out on the water under a folded timber roof. A glass practice tower and
+   an electric bus.
+6. **Beyond, The Floating Conservatory**: the campus on an island in the sky,
+   the road a bridge of light, practice pods on drifting islands joined by light
+   walkways, hover pods and an exam airship. Someone has brought a theremin.
+   This is the last site: from here you re-found on a fresh island.
+
+The ribbon counts the LMusA graduates still needed ("LMusA grads → new campus")
+without naming the next era, so where the school goes next stays a surprise.
 
 Graduates carry over as Legacy (+10% each), come back as star teachers (their
 pupils' graduations record who taught them, so a family tree builds up), and the
@@ -37,11 +51,15 @@ a composers' walk, and the star teachers stand by the stage.
 The open-air stage is a facility (up to 3 levels: enquiries +20% and renown +5%
 each), raised and facing the gate, in the style of its era: a temple of music
 with a pediment and gilt lyre in the 1830s, a concert pavilion with a gilded
-acoustic shell, pennants and gas footlights in the 1890s, a concrete shell later.
+acoustic shell, pennants and gas footlights in the 1890s, a stepped black-and-gold
+proscenium with a sunburst in the 1930s, a coffered concrete shell in the 1970s, a
+timber pergola in the 2020s and a halo of light in the clouds.
 Every minute or so a real chamber line-up of the period plays a set, in turn:
 piano trio, string quartet, a Schubertiade and harp trio in the 1830s; string,
-piano, saxophone and barbershop quartets in the 1890s; a jazz quartet and others
-later. A crowd gathers in front, and skivers busk beside the stage.
+piano, saxophone and barbershop quartets in the 1890s; jazz quartet, clarinet trio,
+close harmony and hot club in the 1930s; rock band, jazz-funk, folk trio and brass
+quartet in the 1970s; piano trio, indie band and jazz trio in the 2020s; a theremin
+trio and "cloud rock" in the sky. A crowd gathers in front, and skivers busk beside the stage.
 
 Like real students, many stop after Grade 8 or the AMusA (university, a job, an
 orchestra), the less gifted more often; it frees their room for a beginner, so the
@@ -69,6 +87,8 @@ with no external assets (Three.js is inlined), so it runs unchanged on GitHub Pa
 - `src/view3d.js` — the Three.js renderer, camera and gestures.
 - `src/view-eras.js` — how each era looks: themes, period buildings, and the town of
   city blocks and landmarks that surrounds the campus in each era.
+- `src/view-later.js` — the 1930s, 1970s, 2020s and cloud eras: their towns, the
+  harbour, the sky islands, grounds, showpiece buildings, stages and traffic.
 - `src/ui.js` — HUD, sheets, controls, boot and the main loop.
 - `vendor/three.min.js` — Three.js r149 (MIT, licence alongside).
 - `build.js` — builds `index.html` from the source, pulling the reused text
