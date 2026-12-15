@@ -1327,7 +1327,8 @@ function render(){
     if (e.wait > 0 && e.hideWhileWaiting) continue;
     if (!e.look){ e.look = lookFor(1000 + Math.floor(Math.random()*1e6)); e.look.shirt = e.color; }
     let pose = e.path.length ? "walk" : (e.wait > 0 || e.seated ? "sit" : e.play ? (e.keys ? "keys" : "play") : "idle");
-    let yaw = e.path.length ? facing(e, e.path[0][0], e.path[0][1]) : (pose==="sit" ? Math.PI : (e.yaw||0));
+    // endYaw: the way to face on arrival (walking keeps overwriting e.yaw with the way they last walked)
+    let yaw = e.path.length ? facing(e, e.path[0][0], e.path[0][1]) : (pose==="sit" ? Math.PI : (e.endYaw ?? e.yaw ?? 0));
     if (e.accomp && !e.path.length){
       // the accompanist at the grand: playing whenever a soloist is on stage, otherwise hands in lap
       yaw = ACC.yaw + Math.PI; pose = V.recital && V.recital.playing ? "keys" : "sit";

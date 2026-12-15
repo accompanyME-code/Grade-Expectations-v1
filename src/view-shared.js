@@ -154,7 +154,7 @@ function startBand(){
     // off the steps, along the front of the stage, then to their place
     const via = [p.at[0], zf-1.6];
     spawnExtra({ x: 200 + (Math.random()<0.5?-1:1)*rand(30,90), y: 595, wait: i*0.8, hideWhileWaiting:true, fade:true,
-      path: inPath.concat([via, p.at]), speed: 24, untilBand:true, play:true, keys:!!p.keys, inst:p.inst, yaw:p.yaw, ttl: 300,
+      path: inPath.concat([via, p.at]), speed: 24, untilBand:true, play:true, keys:!!p.keys, inst:p.inst, endYaw:p.yaw, ttl: 300,
       color: era().id === "salon" ? pick(["#2B2B33","#3A2E2A","#2E3A34"]) : "#1E1E24",
       then: ()=>[via].concat(outPath()) });
   });
@@ -165,7 +165,7 @@ function startBand(){
     let x = X + (c - (cols-1)/2)*6.2 + rand(-1,1); if (!r && Math.abs(x-X) < 4) x += x < X ? -4 : 4;
     const z = zf + 6 + r*5 + rand(0, 1.5);
     spawnExtra({ x: 200 + (Math.random()<0.5?-1:1)*rand(30,110), y: 595, wait: 3 + i*0.9, hideWhileWaiting:true, fade:true,
-      path: [[200,592],[200,586],F,R1,R2,R3,R4,[x,z]], speed: 22, untilBand:true, yaw: Math.atan2(X-x, Z-z), ttl: 300,
+      path: [[200,592],[200,586],F,R1,R2,R3,R4,[x,z]], speed: 22, untilBand:true, endYaw: Math.atan2(X-x, Z-z), ttl: 300,
       then: ()=>[R4,R3,R2,R1,F].concat(leaverPath()), kid: Math.random() < 0.3 });
   }
   floatText(X, Z - STAGE_D/2 - 6, ens.name + "!", "#6E4E0E", { size:13, life:2.6, serif:true });
