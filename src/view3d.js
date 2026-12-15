@@ -507,6 +507,7 @@ function buildCampus(){
     bx(b, x, 0.4, z, 2.4, 1.4, 11, PAL.wood); bx(b, x + (x<200?-1.2:1.2), 1.8, z, 0.5, 2, 11, PAL.wood);
   }
   if (S.b.cafe) buildKiosk(b); else buildFountain(b);
+  clefParterre(b); if (S.b.bandstand) addBandstand(b);
   // gardens and slot trees
   for (const t of GARDEN_W) tree(b, t);
   for (const t of GARDEN_E) tree(b, t);
@@ -533,6 +534,7 @@ function buildCampus(){
 function buildEraCampus(b){
   eraGrounds(b);
   if (S.b.cafe) eraCafe(b); else eraFountain(b);
+  clefParterre(b); if (S.b.bandstand) addBandstand(b);
   for (const t of GARDEN_W) tree(b, t);
   for (const t of GARDEN_E) tree(b, t);
   buildStudio(b, ROOM_SLOTS[0]);
@@ -557,7 +559,7 @@ function buildEraCampus(b){
   return b.mesh();
 }
 // statues of the school's legends, newest first, either side of the front path
-function buildLegends(b){ S.legends.slice(0, STATUE_SPOTS.length).forEach((l,i)=>eraStatue(b, STATUE_SPOTS[i][0], STATUE_SPOTS[i][1])); }
+function buildLegends(b){ S.legends.slice(0, STATUE_SPOTS.length).forEach((l,i)=>eraStatue(b, STATUE_SPOTS[i][0], STATUE_SPOTS[i][1], STATUE_SPOTS[i][2])); }
 
 /* ── static surroundings: ground, street, forest (built once) ── */
 let worldGroup = null;
@@ -1078,7 +1080,7 @@ function disposeTree(root){
 }
 function rebuildCampus(){
   if (campusGroup){ scene.remove(campusGroup); disposeTree(campusGroup); }
-  campusGroup = new T.Group();
+  campusGroup = new T.Group(); bandRoof = null;
   campusGroup.add(buildCampus());
   // per-room light: warm when students are practising, dim when empty
   const pg = new T.PlaneGeometry(1,1); pg.rotateX(-Math.PI/2);
@@ -1314,6 +1316,7 @@ function render(){
       yaw = !slot ? 0 : slot.kind==="studio" && a.inst==="piano" ? Math.PI : sideYaw(slot.side); a.yaw = yaw;
       if (a.room < S.rooms) occ[a.room]++;
     }
+    else if (a.slack && busking(a)){ pose = "play"; yaw = Math.atan2(a.x-BAND[0], a.y-BAND[1]); }   // busking for coins by the bandstand
     else if (a.slack){ pose = "phone"; yaw = a.yaw ?? ((hash(a.id*29)%628)/100); }
     else { pose = "idle"; yaw = a.yaw || 0; }
     figure({ x:a.x, z:a.y, yaw, pose, inst:a.inst, ...a.look, cloud:a.sulk, noKb: pose==="keys", elev: onStage(a) ? 1.6 : 0 });
@@ -1323,19 +1326,19 @@ function render(){
   for (const e of V.extras){
     if (e.wait > 0 && e.hideWhileWaiting) continue;
     if (!e.look){ e.look = lookFor(1000 + Math.floor(Math.random()*1e6)); e.look.shirt = e.color; }
-    let pose = e.path.length ? "walk" : (e.wait > 0 || e.seated ? "sit" : "idle");
+    let pose = e.path.length ? "walk" : (e.wait > 0 || e.seated ? "sit" : e.play ? "play" : "idle");
     let yaw = e.path.length ? facing(e, e.path[0][0], e.path[0][1]) : (pose==="sit" ? Math.PI : (e.yaw||0));
     if (e.accomp && !e.path.length){
       // the accompanist at the grand: playing whenever a soloist is on stage, otherwise hands in lap
       yaw = ACC.yaw + Math.PI; pose = V.recital && V.recital.playing ? "keys" : "sit";
     }
     figure({ x:e.x, z:e.y, yaw, pose, inst: e.inst || null, ...e.look, shirt: e.look.shirt, scale: e.kid ? 1 : 1.14,
-             gown: e.look2 === "grad", phone: e.phone, cloud: e.cloud, noKb: pose==="keys", elev: onStage(e) ? 1.6 : 0 });
+             gown: e.look2 === "grad", phone: e.phone, cloud: e.cloud, noKb: pose==="keys", elev: onStage(e) ? 1.6 : onBand(e) ? BAND_FLOOR : 0 });
   }
   // the legends, in bronze, by the front path
   S.legends.slice(0, STATUE_SPOTS.length).forEach((l,i)=>{
-    const [x,z] = STATUE_SPOTS[i];
-    figure({ x, z, yaw:0, pose:"play", inst:l.instrument, shirt:"#6E5A3A", pants:"#5E4C30", skin:"#7A6644", hair:"#5A4A30", phase:i*1.7, elev:5.4, scale:1.25, still:true });
+    const [x,z,yaw] = STATUE_SPOTS[i];
+    figure({ x, z, yaw, pose:"play", inst:l.instrument, shirt:"#6E5A3A", pants:"#5E4C30", skin:"#7A6644", hair:"#5A4A30", phase:i*1.7, elev:5.4, scale:1.25, still:true });
   });
   // the star teachers: last campus's graduates, back to teach, gowned, in the square
   S.mentors.slice(0, MENTOR_SPOTS.length).forEach((m,i)=>{
@@ -1365,10 +1368,28 @@ function render(){
     nextPlot.userData.plane.material.opacity = af ? 0.55 + 0.15*Math.sin(t*3) : 0.35;
   }
   if (pendulum) pendulum.userData.holder.rotation.z = Math.sin(t*3.2)*0.45;
+  fadeBandRoof();
   renderer.render(scene, camera);
   drawOverlay(quitters, ready);
 }
-const MENTOR_SPOTS = [[166,436],[234,436],[200,410]];
+const MENTOR_SPOTS = [[176,441],[224,441],[200,466]];   // by the bandstand
+// the bandstand's roof is its own see-through-able mesh: from the game's high camera it
+// would otherwise hide the band completely
+let bandRoof = null;
+function addBandstand(b){
+  const rb = new Batch(); bandstand(b, rb);
+  if (!rb.p.length) return;
+  const m = rb.mesh(true, false); m.material.transparent = true; m.userData.op = 1;
+  bandRoof = m; campusGroup.add(m);
+}
+function fadeBandRoof(){
+  if (!bandRoof) return;
+  const want = V.band && V.band.on && V.band.t < V.band.len - 1 ? 0.18 : 1, u = bandRoof.userData;
+  u.op += (want - u.op)*0.08;
+  bandRoof.material.opacity = u.op; bandRoof.material.depthWrite = u.op > 0.97; bandRoof.castShadow = u.op > 0.5;
+}
+function onBand(e){ return S.b.bandstand && Math.abs(e.x-BAND[0]) < BAND_R-1 && Math.abs(e.y-BAND[1]) < BAND_R-1 && Math.hypot(e.x-BAND[0], e.y-BAND[1]) < BAND_R-0.8; }
+function busking(a){ return S.b.bandstand && a.inst !== "piano" && !a.path.length && Math.hypot(a.x-BAND[0], a.y-BAND[1]) < BAND_R+6; }
 function onStage(a){ return S.b.hall && a.y < HALL.y+22 && a.x > HALL.x && a.x < HALL.x+HALL.w; }
 function putCar(x, y, yaw, c){ L(x, 0.2, y, 0, yaw, 0); put("car", IDENT, LM, c); if (IM.horse) put("horse", IDENT, LM, HORSE_COLS[Math.floor(Math.abs(x*0.37+y))%HORSE_COLS.length]); }
 const IDENT = new T.Matrix4();
@@ -1408,7 +1429,7 @@ function drawOverlay(quitters, ready){
   if (V.cam.z > 1.6){
     c.font = "600 10px Charter, Georgia, serif";
     S.legends.slice(0, STATUE_SPOTS.length).forEach((l,i)=>{
-      const [sx,sy] = toScreen(STATUE_SPOTS[i][0], STATUE_SPOTS[i][1]+3.4, 0.5);
+      const [px,pz,pyaw] = STATUE_SPOTS[i], [sx,sy] = toScreen(px + Math.sin(pyaw)*3.4, pz + Math.cos(pyaw)*3.4, 0.5);
       const txt = `${l.name} · ${ERAS[l.era||0].label}`, w = c.measureText(txt).width + 10;
       c.fillStyle = "rgba(32,26,18,.72)"; roundRect(c, sx-w/2, sy, w, 15, 5); c.fill();
       c.fillStyle = "#E8D29A"; c.fillText(txt, sx, sy+7.5);

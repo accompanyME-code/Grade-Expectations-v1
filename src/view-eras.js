@@ -461,11 +461,79 @@ function squarePiano(b, x, z, yaw){
   f(2.9, 3.6, 0.6, 0.4, 0.9, 0.4, "#F2E8CF"); f(2.9, 4.5, 0.6, 0.3, 0.35, 0.3, "#FFD27A");   // candle
   f(-1.1, 0, 3.4, 3.6, 1.7, 1.4, PAL.bench);
 }
-function eraStatue(b, x, z){
+function eraStatue(b, x, z, yaw=0){
   bx(b, x, 0, z, 6, 1, 6, "#C9BEA6");
   bx(b, x, 1, z, 4.2, 4.2, 4.2, "#D6CAB2");
   bx(b, x, 5.2, z, 4.8, 0.6, 4.8, "#C9BEA6");
-  bx(b, x, 2.4, z+2.15, 3, 1.2, 0.1, PAL.brass);                                       // name plaque
+  bx(b, x+Math.sin(yaw)*2.15, 2.4, z+Math.cos(yaw)*2.15, 3, 1.2, 0.1, PAL.brass, yaw);   // name plaque
 }
-// where the legends' statues stand: either side of the front path
-const STATUE_SPOTS = [[128, 576], [272, 576], [112, 576], [288, 576]];
+// where the legends' statues stand: a composers' walk down both sides of the square,
+// facing the clef, then either side of the front gate. [x, z, facing]
+const STATUE_SPOTS = [[153,290,Math.PI/2],[247,290,-Math.PI/2],[153,358,Math.PI/2],[247,358,-Math.PI/2],[153,424,Math.PI/2],[247,424,-Math.PI/2],
+                      [128,576,0],[272,576,0],[112,576,0],[288,576,0]];
+
+/* ── the square: a treble clef in box hedge, and a bandstand for each era ── */
+function clefParterre(b){
+  const [cx, cz] = CLEF_C, W = 60, D = 96, dark = "#4A6644", top = "#5C7A54";
+  bx(b, cx, 0.3, cz, W, 0.14, D, PAL.lawn);
+  // a low box edging, open in the middle of each long side (so you can get lost in it)
+  const edge = (x,z,lx,lz)=>bx(b, x, 0.4, z, lx, 0.9, lz, PAL.hedge);
+  edge(cx, cz-D/2, W, 1.2); edge(cx, cz+D/2, W, 1.2);
+  for (const sx of [-1, 1]){ edge(cx+sx*W/2, cz-D/4-2, 1.2, D/2-4); edge(cx+sx*W/2, cz+D/4+2, 1.2, D/2-4); }
+  // the clef itself, one clipped run of hedge from the curl to the tail
+  for (let i=0;i<CLEF_PTS.length-1;i++){
+    const [x1,z1] = CLEF_PTS[i], [x2,z2] = CLEF_PTS[i+1], dx = x2-x1, dz = z2-z1, L = Math.hypot(dx,dz);
+    if (L < 0.01) continue;
+    const ry = Math.atan2(-dz, dx), mx = (x1+x2)/2, mz = (z1+z2)/2;
+    bx(b, mx, 0.4, mz, L+0.9, 2.1, 2.5, dark, ry);
+    bx(b, mx, 2.5, mz, L+0.5, 0.45, 2.0, top, ry);
+  }
+  const [x0, z0] = CLEF_PTS[0];
+  b.add(G.ico1, M(x0, 1.6, z0, 1.9, 1.6, 1.9), dark);
+  b.add(G.ico1, M(cx + CLEF_DOT[0]*CLEF_H, 1.8, cz + CLEF_DOT[1]*CLEF_H, 3.2, 2.1, 3.2), dark);
+}
+function bandstand(b, rb=b){   // rb: the roof, kept apart so it can fade during a concert
+  const [X, Z] = BAND, r = BAND_R, F = BAND_FLOOR;
+  const ring = (i, rr)=>{ const a = Math.PI/8 + i*Math.PI/4; return [X + Math.cos(a)*rr, Z + Math.sin(a)*rr]; };
+  // the eight bays between the posts; the front one (facing the gate) is left open
+  const bays = (fn)=>{ for (let i=0;i<8;i++){ const m = Math.PI/4 + i*Math.PI/4, rr = r*Math.cos(Math.PI/8), len = 2*r*Math.sin(Math.PI/8);
+    fn(X + Math.cos(m)*rr, Z + Math.sin(m)*rr, len, Math.atan2(-Math.cos(m), -Math.sin(m)), Math.abs(m - Math.PI/2) < 0.01); } };
+  const steps = (hex)=>{ bx(b, X, 0, Z+r+1.5, 5, 0.6, 1.6, hex); bx(b, X, 0, Z+r+0.4, 5, 1.1, 1.2, hex); };
+  if (TH.id === "salon"){
+    // 1830s: a white timber gazebo, lattice rails and a shingled roof
+    b.add(G.cyl, M(X, F/2, Z, 2*r+1, F, 2*r+1), "#B8A88A");
+    b.add(G.cyl, M(X, F+0.05, Z, 2*r, 0.1, 2*r), "#C9AE86");
+    for (let i=0;i<8;i++){ const [px,pz] = ring(i, r-0.4); bx(b, px, F, pz, 0.6, 6.2, 0.6, "#F1EBDF"); }
+    bays((x,z,len,ry,front)=>{
+      if (!front){ bx(b, x, F, z, len, 1.3, 0.3, "#F1EBDF", ry); bx(b, x, F+0.5, z, len-0.4, 0.12, 0.32, "#B8A88A", ry); }
+      bx(rb, x, F+5.6, z, len, 0.6, 0.4, "#F1EBDF", ry);
+    });
+    rb.add(G.cone8, M(X, F+6.2+2.4, Z, 2*r+3, 4.8, 2*r+3, Math.PI/8), "#6B4A3A");
+    urn(rb, X, F+11, Z, 0.8, "#E6DCC6");
+    steps("#B8A88A");
+  } else if (TH.id === "grand"){
+    // 1890s: cast iron on a stone drum, gilded frieze, a copper ogee roof and a lantern
+    b.add(G.cyl, M(X, F/2, Z, 2*r+1.2, F, 2*r+1.2), "#D8CDB6");
+    b.add(G.cyl, M(X, F-0.3, Z, 2*r+1.4, 0.4, 2*r+1.4), "#B5AA94");
+    b.add(G.cyl, M(X, F+0.05, Z, 2*r, 0.1, 2*r), "#A88A66");
+    for (let i=0;i<8;i++){ const [px,pz] = ring(i, r-0.5); bx(b, px, F, pz, 0.45, 7, 0.45, "#2F4A3E"); bx(b, px, F+6.2, pz, 1.1, 0.8, 1.1, "#2F4A3E"); }
+    bays((x,z,len,ry,front)=>{
+      if (!front){ bx(b, x, F+1.1, z, len, 0.18, 0.2, "#2F4A3E", ry); bx(b, x, F+0.2, z, len, 0.15, 0.2, "#2F4A3E", ry);
+        for (const t of [-0.25, 0, 0.25]) bx(b, x + Math.cos(-ry)*len*t, F+0.2, z - Math.sin(-ry)*len*t, 0.12, 0.9, 0.12, "#2F4A3E"); }
+      bx(rb, x, F+7, z, len, 0.7, 0.3, "#C9A24A", ry);
+    });
+    rb.add(G.cone8, M(X, F+7.7+2, Z, 2*r+2.4, 4, 2*r+2.4, Math.PI/8), "#6E8F7E");
+    rb.add(G.cyl, M(X, F+12, Z, 2.4, 1.6, 2.4), "#2F4A3E");
+    rb.add(G.cone8, M(X, F+13.6, Z, 3, 1.8, 3, Math.PI/8), "#6E8F7E");
+    rb.add(G.ico, M(X, F+14.9, Z, 0.9, 1.2, 0.9), PAL.brass);
+    steps("#D8CDB6");
+  } else {
+    // later: a white band shell, its curved back to the north
+    b.add(G.cyl, M(X, F/2, Z, 2*r, F, 2*r), "#D9D4CA");
+    for (let k=0;k<9;k++){
+      const a = Math.PI + (k+0.5)/9*Math.PI, h = 6 + 5*Math.sin((k+0.5)/9*Math.PI), x = X + Math.cos(a)*r, z = Z + Math.sin(a)*r;
+      bx(b, x, F, z, 2*r*Math.sin(Math.PI/18)+0.5, h, 0.5, "#F2EFE8", Math.atan2(-Math.cos(a), -Math.sin(a)));
+    }
+    steps("#D9D4CA");
+  }
+}

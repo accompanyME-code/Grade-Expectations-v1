@@ -87,6 +87,49 @@ function updateRecital(dt){
   if (ready === undefined) return;
   R.on = ready; R.played.add(ready); R.playT = 0;
 }
+// The bandstand: every minute or so a little band walks in, plays a set on the
+// platform facing the gate, and a few passers-by stop to listen. Skiving students
+// busk around it in between.
+V.band = null; V.bandNext = 12;
+function updateBand(dt){
+  if (!S.b.bandstand){ V.band = null; return; }
+  V.buskAcc = (V.buskAcc||0) + dt;
+  if (V.buskAcc > 0.9){
+    V.buskAcc = 0;
+    const b = [...V.agents.values()].filter(a=>a.slack && !a.hidden && !a.path.length && a.inst !== "piano" && Math.hypot(a.x-BAND[0], a.y-BAND[1]) < BAND_R+6);
+    if (b.length){ const a = pick(b); noteBurst(a.x, a.y-2, a.color); }
+  }
+  if (!V.band){ V.bandNext -= dt; if (V.bandNext <= 0) startBand(); return; }
+  const B = V.band; B.t += dt; B.noteAcc += dt;
+  const players = V.extras.filter(e=>e.untilBand && e.play && !e.path.length);
+  B.on = players.length > 0;
+  if (players.length && B.noteAcc > 0.32){ B.noteAcc = 0; const e = pick(players); noteBurst(e.x, e.y-2, instrumentOf(e.inst).color); }
+  if (B.t > B.len){ V.band = null; V.bandNext = 55 - 8*S.b.bandstand + rand(0, 20); }
+}
+function startBand(){
+  if (V.extras.some(e=>e.untilBand)){ V.bandNext = 5; return; }   // the last band is still packing up
+  const [X, Z] = BAND, n = 3 + S.b.bandstand;
+  const insts = (era().instruments || INSTRUMENTS.map(i=>i.name)).filter(i=>!["piano","harp","cello"].includes(i));
+  V.band = { t:0, len: 42 + 4*S.b.bandstand, noteAcc:0, on:false };
+  const inPath = [[200,592],[200,586],F,R1,R2,R3,R4,[X, Z+BAND_R+3],[X, Z+BAND_R-1]];
+  const outPath = ()=>[[X, Z+BAND_R+3],R4,R3,R2,R1,F].concat(leaverPath());
+  for (let i=0;i<n;i++){
+    // a half circle on the back of the platform, facing the gate
+    const a = Math.PI + (i+0.5)/n*Math.PI, x = X + Math.cos(a)*(BAND_R-3.2), z = Z + Math.sin(a)*(BAND_R-3.6) + 1;
+    spawnExtra({ x: 200 + (Math.random()<0.5?-1:1)*rand(30,90), y: 595, wait: i*0.7, hideWhileWaiting:true, fade:true,
+      path: inPath.concat([[x,z]]), speed: 24, untilBand:true, play:true, inst: pick(insts), yaw: 0, ttl: 300, then: outPath });
+  }
+  // listeners gather in front and at the sides, facing the band
+  const m = 2 + 2*S.b.bandstand;
+  for (let i=0;i<m;i++){
+    const a = -0.1*Math.PI + (i+0.5)/m*1.2*Math.PI, r = BAND_R + 5 + rand(0, 3);
+    const x = X + Math.cos(a)*r, z = Math.min(468, Z + Math.sin(a)*r);
+    spawnExtra({ x: 200 + (Math.random()<0.5?-1:1)*rand(30,110), y: 595, wait: 2 + i*0.9, hideWhileWaiting:true, fade:true,
+      path: [[200,592],[200,586],F,R1,R2,R3,R4,[x,z]], speed: 22, untilBand:true, yaw: Math.atan2(X-x, Z-z), ttl: 300,
+      then: ()=>[R4,R3,R2,R1,F].concat(leaverPath()), kid: Math.random() < 0.3 });
+  }
+  floatText(X, Z-BAND_R-4, era().id === "grand" ? "Brass band!" : era().id === "salon" ? "Sunday band!" : "Lunchtime concert!", "#6E4E0E", { size:13, life:2.4, serif:true });
+}
 function makeAgent(s, x, y){
   return { id:s.id, x, y, path:[], goal:null, hidden:false,
     color: instrumentOf(s.instrument).color, skin: SKINS[hash(s.id*3)%SKINS.length],
@@ -150,6 +193,7 @@ function updateExtras(dt){
   for (const e of V.extras){
     // the show is over: anyone who hasn't set off yet stays home
     if (e.untilRecital && !V.recital && e.hideWhileWaiting){ e.ttl = 0; e.wait = 0; e.path = []; e.then = null; continue; }
+    if (e.untilBand && !V.band && e.hideWhileWaiting){ e.ttl = 0; e.wait = 0; e.path = []; e.then = null; continue; }
     if (e.wait > 0){ e.wait -= dt; continue; }
     e.hideWhileWaiting = false;
     if (e.untilRecital && !e.path.length){
@@ -159,9 +203,14 @@ function updateExtras(dt){
       e.untilRecital = false; e.wait = rand(0.2, 3); continue;
     }
     if (e.seat !== undefined && !e.untilRecital && e.path.length) e.seat = undefined;   // out of the chair: free
+    if (e.untilBand && !e.path.length){
+      // on the bandstand (or listening) until the set ends, then off in ones and twos
+      if (V.band) continue;
+      e.untilBand = false; e.play = false; e.wait = rand(0.2, 2.5); continue;
+    }
     if (e.path.length) e.seated = false;
     moveAgent(e, dt); e.ttl -= dt;
-    if (!e.path.length && e.then && !e.untilRecital){ e.path = e.then(); e.then = null; if (e.hold) { e.wait = e.hold; e.hold = 0; } }
+    if (!e.path.length && e.then && !e.untilRecital && !e.untilBand){ e.path = e.then(); e.then = null; if (e.hold) { e.wait = e.hold; e.hold = 0; } }
   }
   V.extras = V.extras.filter(e => e.ttl > 0 && (e.path.length || e.then || e.wait > 0 || e.stay));
 }
@@ -360,7 +409,7 @@ function onGameEvent(type, d){
     case "event": toast(d.e.txt); renderFx(); break;
     case "fx": renderFx(); break;
     case "excuse": ticker(d.text, !!d.news); break;
-    case "reset": V.recital = null; V.agents.clear(); V.extras = []; V.floaters = []; V.built = {}; V.busLeaveAt = null; V.staticDirty = true; fitCamera(); sheetDirty = true; break;
+    case "reset": V.recital = null; V.band = null; V.agents.clear(); V.extras = []; V.floaters = []; V.built = {}; V.busLeaveAt = null; V.staticDirty = true; fitCamera(); sheetDirty = true; break;
     case "tier": V.staticDirty = true; toast(`🏛 Your academy is now a <b>${d.name}</b>.`, "gold"); sndArp([262,330,392,523,659,784]);
       floatText(200, 470, d.name+"!", "#6E4E0E", { size:17, life:3.2, rise:34, serif:true }); break;
     case "prestige": showEraCard(d); sndArp([262,330,392,523,659,784]); break;

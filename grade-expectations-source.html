@@ -517,8 +517,8 @@ function vehicle(){ return era().vehicle || "bus"; }
 function nextEraIndex(){ const n = (S.era||0)+1; return n < ERAS.length && ERAS[n].built ? n : S.era||0; }
 // display names for facilities, where an era calls them something else
 const ERA_NAMES = {
-  salon: { piano:["Concert Fortepiano","All practice ×1.15"], cafe:["Coffee House","Motivation decay −15%. Strong, black, non-negotiable."], dropoff:["Carriage Yard","Enquiries refill ×1.5, +4 max"], hall:["Music Salon","Unlocks recitals"], library:["Copyists' Library","Exam fees & renown ×1.15"] },
-  grand: { piano:["Iron-framed Grand","All practice ×1.15"], cafe:["Café-Konditorei","Motivation decay −15%. Cake is pedagogy."], dropoff:["Carriage Court","Enquiries refill ×1.5, +4 max"], hall:["Gilded Concert Hall","Unlocks recitals"], library:["Music Library","Exam fees & renown ×1.15"] },
+  salon: { bandstand:["Garden Gazebo","Sunday wind band. Enquiries +20%, renown +5% per level"], piano:["Concert Fortepiano","All practice ×1.15"], cafe:["Coffee House","Motivation decay −15%. Strong, black, non-negotiable."], dropoff:["Carriage Yard","Enquiries refill ×1.5, +4 max"], hall:["Music Salon","Unlocks recitals"], library:["Copyists' Library","Exam fees & renown ×1.15"] },
+  grand: { bandstand:["Cast-iron Bandstand","A brass band on the square. Enquiries +20%, renown +5% per level"], piano:["Iron-framed Grand","All practice ×1.15"], cafe:["Café-Konditorei","Motivation decay −15%. Cake is pedagogy."], dropoff:["Carriage Court","Enquiries refill ×1.5, +4 max"], hall:["Gilded Concert Hall","Unlocks recitals"], library:["Music Library","Exam fees & renown ×1.15"] },
 };
 function fName(f){ const o = (ERA_NAMES[era().id]||{})[f.id]; return o ? o[0] : f.name; }
 function fDesc(f){ const o = (ERA_NAMES[era().id]||{})[f.id]; return o ? o[1] : f.desc; }
@@ -530,6 +530,7 @@ const FACILITIES = [
   { id:"cafe",    name:"Bubble Tea Kiosk",     desc:"Motivation decay −15%. Non-negotiable.", base:500, g:1,   max:1 },
   { id:"hall",    name:"Recital Hall",         desc:"Unlocks recitals",                       base:400, g:1,   max:1 },
   { id:"dropoff", name:"Car Park & Drop-off",  desc:"Enquiries refill ×1.5, +4 max",          base:350, g:1,   max:1 },
+  { id:"bandstand", name:"Band Shell",         desc:"Lunchtime concerts. Enquiries +20%, renown +5% per level", base:900, g:3.2, max:3 },
 ];
 const RESEARCH = [
   { id:"scales",     name:"Scales Every Day",     desc:"Practice +5%",                  base:100, g:1.8,  max:20 },
@@ -663,10 +664,38 @@ function seatPos(slot, j){
   if (side==="B") return [cx, slot.y+d];
   return [cx, slot.y+slot.h-d];
 }
+// The square's centrepiece: a treble clef clipped in box hedge, seen properly from
+// above. Control points (height 1, y downwards) through a Catmull-Rom spline.
+const CLEF_C = [200, 382], CLEF_H = 84;
+const CLEF_CTRL = [[0.04,0.17],[0.11,0.12],[0.09,0.04],[0.0,0.01],[-0.11,0.06],[-0.16,0.17],[-0.11,0.29],[0.02,0.34],[0.16,0.29],[0.22,0.16],[0.17,0.02],[0.05,-0.09],[-0.07,-0.2],[-0.11,-0.32],[-0.07,-0.44],[0.01,-0.5],[0.07,-0.44],[0.06,-0.32],[0.0,-0.2],[-0.02,0.0],[0.0,0.22],[0.03,0.42],[0.0,0.5],[-0.07,0.52],[-0.11,0.47]];
+const CLEF_DOT = [-0.085, 0.46];
+const CLEF_PTS = (()=>{
+  const P = CLEF_CTRL, out = [];
+  for (let i=0;i<P.length-1;i++){
+    const p0 = P[Math.max(0,i-1)], p1 = P[i], p2 = P[i+1], p3 = P[Math.min(P.length-1,i+2)];
+    for (let t=0;t<0.999;t+=0.2){
+      const t2 = t*t, t3 = t2*t, v = [0,1].map(k=>0.5*((2*p1[k])+(-p0[k]+p2[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t2+(-p0[k]+3*p1[k]-3*p2[k]+p3[k])*t3));
+      out.push([CLEF_C[0]+v[0]*CLEF_H, CLEF_C[1]+v[1]*CLEF_H]);
+    }
+  }
+  const l = P[P.length-1]; out.push([CLEF_C[0]+l[0]*CLEF_H, CLEF_C[1]+l[1]*CLEF_H]);
+  return out;
+})();
+const BAND = [200, 447];                 // the bandstand, at the south end of the square
+const BAND_R = 9, BAND_FLOOR = 1.6;
+function nearClef(x, y, r){ for (const p of CLEF_PTS) if (Math.abs(p[0]-x) < r && Math.abs(p[1]-y) < r && Math.hypot(p[0]-x, p[1]-y) < r) return true; return false; }
 function courtSpot(seed){
   const h1 = hash(seed*7+3), h2 = hash(seed*13+11);
   let x = COURT.x+10 + h1%(COURT.w-20), y = COURT.y+10 + h2%(COURT.h-22);
   if (S && S.b.cafe && Math.hypot(x-KIOSK[0], y-KIOSK[1]) < 20) y += 26;
+  // with a bandstand, a third of the loafers busk around it
+  if (S && S.b.bandstand && h1 % 3 === 0){
+    const a = Math.PI*(0.95 + 1.1*((h2%100)/100));
+    return [BAND[0] + Math.cos(a)*(BAND_R+4), BAND[1] + Math.sin(a)*(BAND_R+4)];
+  }
+  // out of the hedges (the odd one is lost inside the clef, which is the joke) and off the bandstand
+  for (let k=0; k<8 && nearClef(x, y, 2.4); k++) x += x < CLEF_C[0] ? -2.5 : 2.5;
+  if (S && S.b.bandstand && Math.hypot(x-BAND[0], y-BAND[1]) < BAND_R+3) y = BAND[1] - BAND_R - 4;
   return [x,y];
 }
 const HALL_COLS = 7, HALL_ROWS = 9, HALL_AISLE = 72, HALL_DOOR_Y = 513;
@@ -716,7 +745,7 @@ function newGame(legacy=0, grads=[], stats=null, carry=null){
     era: c.era || 0, book: c.book || [], mentors: c.mentors || [], legends: c.legends || [], cards: c.cards || [],
     peak: 0,
     students: [], teachers: 0, rooms: 1, nextId: 1,
-    b: { piano:0, library:0, metro:0, cafe:0, hall:0, dropoff:0 },
+    b: { piano:0, library:0, metro:0, cafe:0, hall:0, dropoff:0, bandstand:0 },
     r: Object.fromEntries(RESEARCH.map(x=>[x.id,0])),
     auto: { registrar:false, coordinator:false, deputy:false, impresario:false },
     enq: CONFIG.ENQ_MAX, seasonT: 0, windowWas: false,
@@ -738,13 +767,13 @@ function fxMult(key){ let m=1; for (const f of S.fx) if (f[key]) m*=f[key]; retu
 function heritage(){ return (1+CONFIG.ALUMNI_MULT*S.alumni)*(1+CONFIG.LEGACY_MULT*S.legacy); }
 function practiceMult(){ return Math.pow(1.15,S.b.piano)*(1+0.05*S.r.scales)*heritage()*fxMult("practice")*(S.strike?0.6:1); }
 function feeMult(){ return Math.pow(1.15,S.b.library)*(1+0.05*S.r.sight)*heritage()*fxMult("fees"); }
-function renownMult(){ return Math.pow(1.15,S.b.library)*(1+0.10*S.r.aural)*heritage()*fxMult("fees"); }
+function renownMult(){ return Math.pow(1.15,S.b.library)*(1+0.10*S.r.aural)*(1+0.05*(S.b.bandstand||0))*heritage()*fxMult("fees"); }
 function tuitionMult(){ return 1+0.05*S.r.newsletter; }
 function decayMult(){ return Math.pow(0.92,S.b.metro)*(S.b.cafe?0.85:1)*Math.pow(0.96,S.r.stickers)*fxMult("decay"); }
 function roomCap(){ return CONFIG.ROOM_CAP; }
 function capacity(){ return S.rooms*roomCap(); }
 function enqMax(){ return CONFIG.ENQ_MAX + (S.b.dropoff?4:0); }
-function enqRate(){ return CONFIG.ENQ_RATE*(1+0.2*S.r.phone)*(S.b.dropoff?1.5:1); }
+function enqRate(){ return CONFIG.ENQ_RATE*(1+0.2*S.r.phone)*(S.b.dropoff?1.5:1)*(1+0.2*(S.b.bandstand||0)); }
 function supervises(){ return CONFIG.FOUNDER_COVERS + CONFIG.TEACHER_COVERS*S.teachers; }
 function coverage(){ return Math.min(1, supervises()/(S.students.length||1)); }
 function reqFor(g){ return CONFIG.REQ_BASE*Math.pow(CONFIG.REQ_GROWTH,g); }
@@ -1288,6 +1317,49 @@ function updateRecital(dt){
   if (ready === undefined) return;
   R.on = ready; R.played.add(ready); R.playT = 0;
 }
+// The bandstand: every minute or so a little band walks in, plays a set on the
+// platform facing the gate, and a few passers-by stop to listen. Skiving students
+// busk around it in between.
+V.band = null; V.bandNext = 12;
+function updateBand(dt){
+  if (!S.b.bandstand){ V.band = null; return; }
+  V.buskAcc = (V.buskAcc||0) + dt;
+  if (V.buskAcc > 0.9){
+    V.buskAcc = 0;
+    const b = [...V.agents.values()].filter(a=>a.slack && !a.hidden && !a.path.length && a.inst !== "piano" && Math.hypot(a.x-BAND[0], a.y-BAND[1]) < BAND_R+6);
+    if (b.length){ const a = pick(b); noteBurst(a.x, a.y-2, a.color); }
+  }
+  if (!V.band){ V.bandNext -= dt; if (V.bandNext <= 0) startBand(); return; }
+  const B = V.band; B.t += dt; B.noteAcc += dt;
+  const players = V.extras.filter(e=>e.untilBand && e.play && !e.path.length);
+  B.on = players.length > 0;
+  if (players.length && B.noteAcc > 0.32){ B.noteAcc = 0; const e = pick(players); noteBurst(e.x, e.y-2, instrumentOf(e.inst).color); }
+  if (B.t > B.len){ V.band = null; V.bandNext = 55 - 8*S.b.bandstand + rand(0, 20); }
+}
+function startBand(){
+  if (V.extras.some(e=>e.untilBand)){ V.bandNext = 5; return; }   // the last band is still packing up
+  const [X, Z] = BAND, n = 3 + S.b.bandstand;
+  const insts = (era().instruments || INSTRUMENTS.map(i=>i.name)).filter(i=>!["piano","harp","cello"].includes(i));
+  V.band = { t:0, len: 42 + 4*S.b.bandstand, noteAcc:0, on:false };
+  const inPath = [[200,592],[200,586],F,R1,R2,R3,R4,[X, Z+BAND_R+3],[X, Z+BAND_R-1]];
+  const outPath = ()=>[[X, Z+BAND_R+3],R4,R3,R2,R1,F].concat(leaverPath());
+  for (let i=0;i<n;i++){
+    // a half circle on the back of the platform, facing the gate
+    const a = Math.PI + (i+0.5)/n*Math.PI, x = X + Math.cos(a)*(BAND_R-3.2), z = Z + Math.sin(a)*(BAND_R-3.6) + 1;
+    spawnExtra({ x: 200 + (Math.random()<0.5?-1:1)*rand(30,90), y: 595, wait: i*0.7, hideWhileWaiting:true, fade:true,
+      path: inPath.concat([[x,z]]), speed: 24, untilBand:true, play:true, inst: pick(insts), yaw: 0, ttl: 300, then: outPath });
+  }
+  // listeners gather in front and at the sides, facing the band
+  const m = 2 + 2*S.b.bandstand;
+  for (let i=0;i<m;i++){
+    const a = -0.1*Math.PI + (i+0.5)/m*1.2*Math.PI, r = BAND_R + 5 + rand(0, 3);
+    const x = X + Math.cos(a)*r, z = Math.min(468, Z + Math.sin(a)*r);
+    spawnExtra({ x: 200 + (Math.random()<0.5?-1:1)*rand(30,110), y: 595, wait: 2 + i*0.9, hideWhileWaiting:true, fade:true,
+      path: [[200,592],[200,586],F,R1,R2,R3,R4,[x,z]], speed: 22, untilBand:true, yaw: Math.atan2(X-x, Z-z), ttl: 300,
+      then: ()=>[R4,R3,R2,R1,F].concat(leaverPath()), kid: Math.random() < 0.3 });
+  }
+  floatText(X, Z-BAND_R-4, era().id === "grand" ? "Brass band!" : era().id === "salon" ? "Sunday band!" : "Lunchtime concert!", "#6E4E0E", { size:13, life:2.4, serif:true });
+}
 function makeAgent(s, x, y){
   return { id:s.id, x, y, path:[], goal:null, hidden:false,
     color: instrumentOf(s.instrument).color, skin: SKINS[hash(s.id*3)%SKINS.length],
@@ -1351,6 +1423,7 @@ function updateExtras(dt){
   for (const e of V.extras){
     // the show is over: anyone who hasn't set off yet stays home
     if (e.untilRecital && !V.recital && e.hideWhileWaiting){ e.ttl = 0; e.wait = 0; e.path = []; e.then = null; continue; }
+    if (e.untilBand && !V.band && e.hideWhileWaiting){ e.ttl = 0; e.wait = 0; e.path = []; e.then = null; continue; }
     if (e.wait > 0){ e.wait -= dt; continue; }
     e.hideWhileWaiting = false;
     if (e.untilRecital && !e.path.length){
@@ -1360,9 +1433,14 @@ function updateExtras(dt){
       e.untilRecital = false; e.wait = rand(0.2, 3); continue;
     }
     if (e.seat !== undefined && !e.untilRecital && e.path.length) e.seat = undefined;   // out of the chair: free
+    if (e.untilBand && !e.path.length){
+      // on the bandstand (or listening) until the set ends, then off in ones and twos
+      if (V.band) continue;
+      e.untilBand = false; e.play = false; e.wait = rand(0.2, 2.5); continue;
+    }
     if (e.path.length) e.seated = false;
     moveAgent(e, dt); e.ttl -= dt;
-    if (!e.path.length && e.then && !e.untilRecital){ e.path = e.then(); e.then = null; if (e.hold) { e.wait = e.hold; e.hold = 0; } }
+    if (!e.path.length && e.then && !e.untilRecital && !e.untilBand){ e.path = e.then(); e.then = null; if (e.hold) { e.wait = e.hold; e.hold = 0; } }
   }
   V.extras = V.extras.filter(e => e.ttl > 0 && (e.path.length || e.then || e.wait > 0 || e.stay));
 }
@@ -1561,7 +1639,7 @@ function onGameEvent(type, d){
     case "event": toast(d.e.txt); renderFx(); break;
     case "fx": renderFx(); break;
     case "excuse": ticker(d.text, !!d.news); break;
-    case "reset": V.recital = null; V.agents.clear(); V.extras = []; V.floaters = []; V.built = {}; V.busLeaveAt = null; V.staticDirty = true; fitCamera(); sheetDirty = true; break;
+    case "reset": V.recital = null; V.band = null; V.agents.clear(); V.extras = []; V.floaters = []; V.built = {}; V.busLeaveAt = null; V.staticDirty = true; fitCamera(); sheetDirty = true; break;
     case "tier": V.staticDirty = true; toast(`🏛 Your academy is now a <b>${d.name}</b>.`, "gold"); sndArp([262,330,392,523,659,784]);
       floatText(200, 470, d.name+"!", "#6E4E0E", { size:17, life:3.2, rise:34, serif:true }); break;
     case "prestige": showEraCard(d); sndArp([262,330,392,523,659,784]); break;
@@ -2079,6 +2157,7 @@ function buildCampus(){
     bx(b, x, 0.4, z, 2.4, 1.4, 11, PAL.wood); bx(b, x + (x<200?-1.2:1.2), 1.8, z, 0.5, 2, 11, PAL.wood);
   }
   if (S.b.cafe) buildKiosk(b); else buildFountain(b);
+  clefParterre(b); if (S.b.bandstand) addBandstand(b);
   // gardens and slot trees
   for (const t of GARDEN_W) tree(b, t);
   for (const t of GARDEN_E) tree(b, t);
@@ -2105,6 +2184,7 @@ function buildCampus(){
 function buildEraCampus(b){
   eraGrounds(b);
   if (S.b.cafe) eraCafe(b); else eraFountain(b);
+  clefParterre(b); if (S.b.bandstand) addBandstand(b);
   for (const t of GARDEN_W) tree(b, t);
   for (const t of GARDEN_E) tree(b, t);
   buildStudio(b, ROOM_SLOTS[0]);
@@ -2129,7 +2209,7 @@ function buildEraCampus(b){
   return b.mesh();
 }
 // statues of the school's legends, newest first, either side of the front path
-function buildLegends(b){ S.legends.slice(0, STATUE_SPOTS.length).forEach((l,i)=>eraStatue(b, STATUE_SPOTS[i][0], STATUE_SPOTS[i][1])); }
+function buildLegends(b){ S.legends.slice(0, STATUE_SPOTS.length).forEach((l,i)=>eraStatue(b, STATUE_SPOTS[i][0], STATUE_SPOTS[i][1], STATUE_SPOTS[i][2])); }
 
 /* ── static surroundings: ground, street, forest (built once) ── */
 let worldGroup = null;
@@ -2650,7 +2730,7 @@ function disposeTree(root){
 }
 function rebuildCampus(){
   if (campusGroup){ scene.remove(campusGroup); disposeTree(campusGroup); }
-  campusGroup = new T.Group();
+  campusGroup = new T.Group(); bandRoof = null;
   campusGroup.add(buildCampus());
   // per-room light: warm when students are practising, dim when empty
   const pg = new T.PlaneGeometry(1,1); pg.rotateX(-Math.PI/2);
@@ -2886,6 +2966,7 @@ function render(){
       yaw = !slot ? 0 : slot.kind==="studio" && a.inst==="piano" ? Math.PI : sideYaw(slot.side); a.yaw = yaw;
       if (a.room < S.rooms) occ[a.room]++;
     }
+    else if (a.slack && busking(a)){ pose = "play"; yaw = Math.atan2(a.x-BAND[0], a.y-BAND[1]); }   // busking for coins by the bandstand
     else if (a.slack){ pose = "phone"; yaw = a.yaw ?? ((hash(a.id*29)%628)/100); }
     else { pose = "idle"; yaw = a.yaw || 0; }
     figure({ x:a.x, z:a.y, yaw, pose, inst:a.inst, ...a.look, cloud:a.sulk, noKb: pose==="keys", elev: onStage(a) ? 1.6 : 0 });
@@ -2895,19 +2976,19 @@ function render(){
   for (const e of V.extras){
     if (e.wait > 0 && e.hideWhileWaiting) continue;
     if (!e.look){ e.look = lookFor(1000 + Math.floor(Math.random()*1e6)); e.look.shirt = e.color; }
-    let pose = e.path.length ? "walk" : (e.wait > 0 || e.seated ? "sit" : "idle");
+    let pose = e.path.length ? "walk" : (e.wait > 0 || e.seated ? "sit" : e.play ? "play" : "idle");
     let yaw = e.path.length ? facing(e, e.path[0][0], e.path[0][1]) : (pose==="sit" ? Math.PI : (e.yaw||0));
     if (e.accomp && !e.path.length){
       // the accompanist at the grand: playing whenever a soloist is on stage, otherwise hands in lap
       yaw = ACC.yaw + Math.PI; pose = V.recital && V.recital.playing ? "keys" : "sit";
     }
     figure({ x:e.x, z:e.y, yaw, pose, inst: e.inst || null, ...e.look, shirt: e.look.shirt, scale: e.kid ? 1 : 1.14,
-             gown: e.look2 === "grad", phone: e.phone, cloud: e.cloud, noKb: pose==="keys", elev: onStage(e) ? 1.6 : 0 });
+             gown: e.look2 === "grad", phone: e.phone, cloud: e.cloud, noKb: pose==="keys", elev: onStage(e) ? 1.6 : onBand(e) ? BAND_FLOOR : 0 });
   }
   // the legends, in bronze, by the front path
   S.legends.slice(0, STATUE_SPOTS.length).forEach((l,i)=>{
-    const [x,z] = STATUE_SPOTS[i];
-    figure({ x, z, yaw:0, pose:"play", inst:l.instrument, shirt:"#6E5A3A", pants:"#5E4C30", skin:"#7A6644", hair:"#5A4A30", phase:i*1.7, elev:5.4, scale:1.25, still:true });
+    const [x,z,yaw] = STATUE_SPOTS[i];
+    figure({ x, z, yaw, pose:"play", inst:l.instrument, shirt:"#6E5A3A", pants:"#5E4C30", skin:"#7A6644", hair:"#5A4A30", phase:i*1.7, elev:5.4, scale:1.25, still:true });
   });
   // the star teachers: last campus's graduates, back to teach, gowned, in the square
   S.mentors.slice(0, MENTOR_SPOTS.length).forEach((m,i)=>{
@@ -2937,10 +3018,28 @@ function render(){
     nextPlot.userData.plane.material.opacity = af ? 0.55 + 0.15*Math.sin(t*3) : 0.35;
   }
   if (pendulum) pendulum.userData.holder.rotation.z = Math.sin(t*3.2)*0.45;
+  fadeBandRoof();
   renderer.render(scene, camera);
   drawOverlay(quitters, ready);
 }
-const MENTOR_SPOTS = [[166,436],[234,436],[200,410]];
+const MENTOR_SPOTS = [[176,441],[224,441],[200,466]];   // by the bandstand
+// the bandstand's roof is its own see-through-able mesh: from the game's high camera it
+// would otherwise hide the band completely
+let bandRoof = null;
+function addBandstand(b){
+  const rb = new Batch(); bandstand(b, rb);
+  if (!rb.p.length) return;
+  const m = rb.mesh(true, false); m.material.transparent = true; m.userData.op = 1;
+  bandRoof = m; campusGroup.add(m);
+}
+function fadeBandRoof(){
+  if (!bandRoof) return;
+  const want = V.band && V.band.on && V.band.t < V.band.len - 1 ? 0.18 : 1, u = bandRoof.userData;
+  u.op += (want - u.op)*0.08;
+  bandRoof.material.opacity = u.op; bandRoof.material.depthWrite = u.op > 0.97; bandRoof.castShadow = u.op > 0.5;
+}
+function onBand(e){ return S.b.bandstand && Math.abs(e.x-BAND[0]) < BAND_R-1 && Math.abs(e.y-BAND[1]) < BAND_R-1 && Math.hypot(e.x-BAND[0], e.y-BAND[1]) < BAND_R-0.8; }
+function busking(a){ return S.b.bandstand && a.inst !== "piano" && !a.path.length && Math.hypot(a.x-BAND[0], a.y-BAND[1]) < BAND_R+6; }
 function onStage(a){ return S.b.hall && a.y < HALL.y+22 && a.x > HALL.x && a.x < HALL.x+HALL.w; }
 function putCar(x, y, yaw, c){ L(x, 0.2, y, 0, yaw, 0); put("car", IDENT, LM, c); if (IM.horse) put("horse", IDENT, LM, HORSE_COLS[Math.floor(Math.abs(x*0.37+y))%HORSE_COLS.length]); }
 const IDENT = new T.Matrix4();
@@ -2980,7 +3079,7 @@ function drawOverlay(quitters, ready){
   if (V.cam.z > 1.6){
     c.font = "600 10px Charter, Georgia, serif";
     S.legends.slice(0, STATUE_SPOTS.length).forEach((l,i)=>{
-      const [sx,sy] = toScreen(STATUE_SPOTS[i][0], STATUE_SPOTS[i][1]+3.4, 0.5);
+      const [px,pz,pyaw] = STATUE_SPOTS[i], [sx,sy] = toScreen(px + Math.sin(pyaw)*3.4, pz + Math.cos(pyaw)*3.4, 0.5);
       const txt = `${l.name} · ${ERAS[l.era||0].label}`, w = c.measureText(txt).width + 10;
       c.fillStyle = "rgba(32,26,18,.72)"; roundRect(c, sx-w/2, sy, w, 15, 5); c.fill();
       c.fillStyle = "#E8D29A"; c.fillText(txt, sx, sy+7.5);
@@ -3541,14 +3640,82 @@ function squarePiano(b, x, z, yaw){
   f(2.9, 3.6, 0.6, 0.4, 0.9, 0.4, "#F2E8CF"); f(2.9, 4.5, 0.6, 0.3, 0.35, 0.3, "#FFD27A");   // candle
   f(-1.1, 0, 3.4, 3.6, 1.7, 1.4, PAL.bench);
 }
-function eraStatue(b, x, z){
+function eraStatue(b, x, z, yaw=0){
   bx(b, x, 0, z, 6, 1, 6, "#C9BEA6");
   bx(b, x, 1, z, 4.2, 4.2, 4.2, "#D6CAB2");
   bx(b, x, 5.2, z, 4.8, 0.6, 4.8, "#C9BEA6");
-  bx(b, x, 2.4, z+2.15, 3, 1.2, 0.1, PAL.brass);                                       // name plaque
+  bx(b, x+Math.sin(yaw)*2.15, 2.4, z+Math.cos(yaw)*2.15, 3, 1.2, 0.1, PAL.brass, yaw);   // name plaque
 }
-// where the legends' statues stand: either side of the front path
-const STATUE_SPOTS = [[128, 576], [272, 576], [112, 576], [288, 576]];
+// where the legends' statues stand: a composers' walk down both sides of the square,
+// facing the clef, then either side of the front gate. [x, z, facing]
+const STATUE_SPOTS = [[153,290,Math.PI/2],[247,290,-Math.PI/2],[153,358,Math.PI/2],[247,358,-Math.PI/2],[153,424,Math.PI/2],[247,424,-Math.PI/2],
+                      [128,576,0],[272,576,0],[112,576,0],[288,576,0]];
+
+/* ── the square: a treble clef in box hedge, and a bandstand for each era ── */
+function clefParterre(b){
+  const [cx, cz] = CLEF_C, W = 60, D = 96, dark = "#4A6644", top = "#5C7A54";
+  bx(b, cx, 0.3, cz, W, 0.14, D, PAL.lawn);
+  // a low box edging, open in the middle of each long side (so you can get lost in it)
+  const edge = (x,z,lx,lz)=>bx(b, x, 0.4, z, lx, 0.9, lz, PAL.hedge);
+  edge(cx, cz-D/2, W, 1.2); edge(cx, cz+D/2, W, 1.2);
+  for (const sx of [-1, 1]){ edge(cx+sx*W/2, cz-D/4-2, 1.2, D/2-4); edge(cx+sx*W/2, cz+D/4+2, 1.2, D/2-4); }
+  // the clef itself, one clipped run of hedge from the curl to the tail
+  for (let i=0;i<CLEF_PTS.length-1;i++){
+    const [x1,z1] = CLEF_PTS[i], [x2,z2] = CLEF_PTS[i+1], dx = x2-x1, dz = z2-z1, L = Math.hypot(dx,dz);
+    if (L < 0.01) continue;
+    const ry = Math.atan2(-dz, dx), mx = (x1+x2)/2, mz = (z1+z2)/2;
+    bx(b, mx, 0.4, mz, L+0.9, 2.1, 2.5, dark, ry);
+    bx(b, mx, 2.5, mz, L+0.5, 0.45, 2.0, top, ry);
+  }
+  const [x0, z0] = CLEF_PTS[0];
+  b.add(G.ico1, M(x0, 1.6, z0, 1.9, 1.6, 1.9), dark);
+  b.add(G.ico1, M(cx + CLEF_DOT[0]*CLEF_H, 1.8, cz + CLEF_DOT[1]*CLEF_H, 3.2, 2.1, 3.2), dark);
+}
+function bandstand(b, rb=b){   // rb: the roof, kept apart so it can fade during a concert
+  const [X, Z] = BAND, r = BAND_R, F = BAND_FLOOR;
+  const ring = (i, rr)=>{ const a = Math.PI/8 + i*Math.PI/4; return [X + Math.cos(a)*rr, Z + Math.sin(a)*rr]; };
+  // the eight bays between the posts; the front one (facing the gate) is left open
+  const bays = (fn)=>{ for (let i=0;i<8;i++){ const m = Math.PI/4 + i*Math.PI/4, rr = r*Math.cos(Math.PI/8), len = 2*r*Math.sin(Math.PI/8);
+    fn(X + Math.cos(m)*rr, Z + Math.sin(m)*rr, len, Math.atan2(-Math.cos(m), -Math.sin(m)), Math.abs(m - Math.PI/2) < 0.01); } };
+  const steps = (hex)=>{ bx(b, X, 0, Z+r+1.5, 5, 0.6, 1.6, hex); bx(b, X, 0, Z+r+0.4, 5, 1.1, 1.2, hex); };
+  if (TH.id === "salon"){
+    // 1830s: a white timber gazebo, lattice rails and a shingled roof
+    b.add(G.cyl, M(X, F/2, Z, 2*r+1, F, 2*r+1), "#B8A88A");
+    b.add(G.cyl, M(X, F+0.05, Z, 2*r, 0.1, 2*r), "#C9AE86");
+    for (let i=0;i<8;i++){ const [px,pz] = ring(i, r-0.4); bx(b, px, F, pz, 0.6, 6.2, 0.6, "#F1EBDF"); }
+    bays((x,z,len,ry,front)=>{
+      if (!front){ bx(b, x, F, z, len, 1.3, 0.3, "#F1EBDF", ry); bx(b, x, F+0.5, z, len-0.4, 0.12, 0.32, "#B8A88A", ry); }
+      bx(rb, x, F+5.6, z, len, 0.6, 0.4, "#F1EBDF", ry);
+    });
+    rb.add(G.cone8, M(X, F+6.2+2.4, Z, 2*r+3, 4.8, 2*r+3, Math.PI/8), "#6B4A3A");
+    urn(rb, X, F+11, Z, 0.8, "#E6DCC6");
+    steps("#B8A88A");
+  } else if (TH.id === "grand"){
+    // 1890s: cast iron on a stone drum, gilded frieze, a copper ogee roof and a lantern
+    b.add(G.cyl, M(X, F/2, Z, 2*r+1.2, F, 2*r+1.2), "#D8CDB6");
+    b.add(G.cyl, M(X, F-0.3, Z, 2*r+1.4, 0.4, 2*r+1.4), "#B5AA94");
+    b.add(G.cyl, M(X, F+0.05, Z, 2*r, 0.1, 2*r), "#A88A66");
+    for (let i=0;i<8;i++){ const [px,pz] = ring(i, r-0.5); bx(b, px, F, pz, 0.45, 7, 0.45, "#2F4A3E"); bx(b, px, F+6.2, pz, 1.1, 0.8, 1.1, "#2F4A3E"); }
+    bays((x,z,len,ry,front)=>{
+      if (!front){ bx(b, x, F+1.1, z, len, 0.18, 0.2, "#2F4A3E", ry); bx(b, x, F+0.2, z, len, 0.15, 0.2, "#2F4A3E", ry);
+        for (const t of [-0.25, 0, 0.25]) bx(b, x + Math.cos(-ry)*len*t, F+0.2, z - Math.sin(-ry)*len*t, 0.12, 0.9, 0.12, "#2F4A3E"); }
+      bx(rb, x, F+7, z, len, 0.7, 0.3, "#C9A24A", ry);
+    });
+    rb.add(G.cone8, M(X, F+7.7+2, Z, 2*r+2.4, 4, 2*r+2.4, Math.PI/8), "#6E8F7E");
+    rb.add(G.cyl, M(X, F+12, Z, 2.4, 1.6, 2.4), "#2F4A3E");
+    rb.add(G.cone8, M(X, F+13.6, Z, 3, 1.8, 3, Math.PI/8), "#6E8F7E");
+    rb.add(G.ico, M(X, F+14.9, Z, 0.9, 1.2, 0.9), PAL.brass);
+    steps("#D8CDB6");
+  } else {
+    // later: a white band shell, its curved back to the north
+    b.add(G.cyl, M(X, F/2, Z, 2*r, F, 2*r), "#D9D4CA");
+    for (let k=0;k<9;k++){
+      const a = Math.PI + (k+0.5)/9*Math.PI, h = 6 + 5*Math.sin((k+0.5)/9*Math.PI), x = X + Math.cos(a)*r, z = Z + Math.sin(a)*r;
+      bx(b, x, F, z, 2*r*Math.sin(Math.PI/18)+0.5, h, 0.5, "#F2EFE8", Math.atan2(-Math.cos(a), -Math.sin(a)));
+    }
+    steps("#D9D4CA");
+  }
+}
 
 /* ══════════════════════════════════════════════════════════
    DOM UI
@@ -4044,7 +4211,7 @@ function frameBody(now){
   handleHold(dt);
   stepCamera(dt);
   ambient(dt);
-  updateRecital(dt); syncAgents(dt); updateExtras(dt); updateCars(dt); updateFloaters(dt);
+  updateRecital(dt); updateBand(dt); syncAgents(dt); updateExtras(dt); updateCars(dt); updateFloaters(dt);
   render();
   uiAcc += dt;
   if (uiAcc > 0.2){ uiAcc = 0; renderHud(); if (openSheet) { if (openSheet !== "buildSheet") sheetDirty = true; renderSheets(); } }

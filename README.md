@@ -29,6 +29,15 @@ most gifted becomes a legend with a bronze statue and the recital hall named
 after them. Each campus left behind is kept as a postcard (a snapshot stored in
 the browser).
 
+The square in the middle of each campus has a treble clef clipped in box hedge
+(students skiving practice get lost in it), the legends' statues line both sides
+as a composers' walk, and the star teachers stand by the bandstand. The bandstand
+is a facility (up to 3 levels: enquiries +20% and renown +5% each) built in the
+style of its era: a timber garden gazebo in the 1830s, a cast-iron bandstand with
+a copper roof in the 1890s, a band shell later on. Every minute or so a band plays
+a set on it (the roof fades so you can see them) while a crowd gathers, and
+skivers busk around it in between.
+
 The ribbon under the exam bar is the road to LMusA: every student is a dot on a
 track from Preliminary to LMusA, the closest is named in gold, and pips count the
 graduates still needed before the school can move. It glows when you can, and

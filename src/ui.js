@@ -492,7 +492,7 @@ function frameBody(now){
   handleHold(dt);
   stepCamera(dt);
   ambient(dt);
-  updateRecital(dt); syncAgents(dt); updateExtras(dt); updateCars(dt); updateFloaters(dt);
+  updateRecital(dt); updateBand(dt); syncAgents(dt); updateExtras(dt); updateCars(dt); updateFloaters(dt);
   render();
   uiAcc += dt;
   if (uiAcc > 0.2){ uiAcc = 0; renderHud(); if (openSheet) { if (openSheet !== "buildSheet") sheetDirty = true; renderSheets(); } }

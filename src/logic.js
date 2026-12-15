@@ -61,8 +61,8 @@ function vehicle(){ return era().vehicle || "bus"; }
 function nextEraIndex(){ const n = (S.era||0)+1; return n < ERAS.length && ERAS[n].built ? n : S.era||0; }
 // display names for facilities, where an era calls them something else
 const ERA_NAMES = {
-  salon: { piano:["Concert Fortepiano","All practice ×1.15"], cafe:["Coffee House","Motivation decay −15%. Strong, black, non-negotiable."], dropoff:["Carriage Yard","Enquiries refill ×1.5, +4 max"], hall:["Music Salon","Unlocks recitals"], library:["Copyists' Library","Exam fees & renown ×1.15"] },
-  grand: { piano:["Iron-framed Grand","All practice ×1.15"], cafe:["Café-Konditorei","Motivation decay −15%. Cake is pedagogy."], dropoff:["Carriage Court","Enquiries refill ×1.5, +4 max"], hall:["Gilded Concert Hall","Unlocks recitals"], library:["Music Library","Exam fees & renown ×1.15"] },
+  salon: { bandstand:["Garden Gazebo","Sunday wind band. Enquiries +20%, renown +5% per level"], piano:["Concert Fortepiano","All practice ×1.15"], cafe:["Coffee House","Motivation decay −15%. Strong, black, non-negotiable."], dropoff:["Carriage Yard","Enquiries refill ×1.5, +4 max"], hall:["Music Salon","Unlocks recitals"], library:["Copyists' Library","Exam fees & renown ×1.15"] },
+  grand: { bandstand:["Cast-iron Bandstand","A brass band on the square. Enquiries +20%, renown +5% per level"], piano:["Iron-framed Grand","All practice ×1.15"], cafe:["Café-Konditorei","Motivation decay −15%. Cake is pedagogy."], dropoff:["Carriage Court","Enquiries refill ×1.5, +4 max"], hall:["Gilded Concert Hall","Unlocks recitals"], library:["Music Library","Exam fees & renown ×1.15"] },
 };
 function fName(f){ const o = (ERA_NAMES[era().id]||{})[f.id]; return o ? o[0] : f.name; }
 function fDesc(f){ const o = (ERA_NAMES[era().id]||{})[f.id]; return o ? o[1] : f.desc; }
@@ -74,6 +74,7 @@ const FACILITIES = [
   { id:"cafe",    name:"Bubble Tea Kiosk",     desc:"Motivation decay −15%. Non-negotiable.", base:500, g:1,   max:1 },
   { id:"hall",    name:"Recital Hall",         desc:"Unlocks recitals",                       base:400, g:1,   max:1 },
   { id:"dropoff", name:"Car Park & Drop-off",  desc:"Enquiries refill ×1.5, +4 max",          base:350, g:1,   max:1 },
+  { id:"bandstand", name:"Band Shell",         desc:"Lunchtime concerts. Enquiries +20%, renown +5% per level", base:900, g:3.2, max:3 },
 ];
 const RESEARCH = [
   { id:"scales",     name:"Scales Every Day",     desc:"Practice +5%",                  base:100, g:1.8,  max:20 },
@@ -207,10 +208,38 @@ function seatPos(slot, j){
   if (side==="B") return [cx, slot.y+d];
   return [cx, slot.y+slot.h-d];
 }
+// The square's centrepiece: a treble clef clipped in box hedge, seen properly from
+// above. Control points (height 1, y downwards) through a Catmull-Rom spline.
+const CLEF_C = [200, 382], CLEF_H = 84;
+const CLEF_CTRL = [[0.04,0.17],[0.11,0.12],[0.09,0.04],[0.0,0.01],[-0.11,0.06],[-0.16,0.17],[-0.11,0.29],[0.02,0.34],[0.16,0.29],[0.22,0.16],[0.17,0.02],[0.05,-0.09],[-0.07,-0.2],[-0.11,-0.32],[-0.07,-0.44],[0.01,-0.5],[0.07,-0.44],[0.06,-0.32],[0.0,-0.2],[-0.02,0.0],[0.0,0.22],[0.03,0.42],[0.0,0.5],[-0.07,0.52],[-0.11,0.47]];
+const CLEF_DOT = [-0.085, 0.46];
+const CLEF_PTS = (()=>{
+  const P = CLEF_CTRL, out = [];
+  for (let i=0;i<P.length-1;i++){
+    const p0 = P[Math.max(0,i-1)], p1 = P[i], p2 = P[i+1], p3 = P[Math.min(P.length-1,i+2)];
+    for (let t=0;t<0.999;t+=0.2){
+      const t2 = t*t, t3 = t2*t, v = [0,1].map(k=>0.5*((2*p1[k])+(-p0[k]+p2[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t2+(-p0[k]+3*p1[k]-3*p2[k]+p3[k])*t3));
+      out.push([CLEF_C[0]+v[0]*CLEF_H, CLEF_C[1]+v[1]*CLEF_H]);
+    }
+  }
+  const l = P[P.length-1]; out.push([CLEF_C[0]+l[0]*CLEF_H, CLEF_C[1]+l[1]*CLEF_H]);
+  return out;
+})();
+const BAND = [200, 447];                 // the bandstand, at the south end of the square
+const BAND_R = 9, BAND_FLOOR = 1.6;
+function nearClef(x, y, r){ for (const p of CLEF_PTS) if (Math.abs(p[0]-x) < r && Math.abs(p[1]-y) < r && Math.hypot(p[0]-x, p[1]-y) < r) return true; return false; }
 function courtSpot(seed){
   const h1 = hash(seed*7+3), h2 = hash(seed*13+11);
   let x = COURT.x+10 + h1%(COURT.w-20), y = COURT.y+10 + h2%(COURT.h-22);
   if (S && S.b.cafe && Math.hypot(x-KIOSK[0], y-KIOSK[1]) < 20) y += 26;
+  // with a bandstand, a third of the loafers busk around it
+  if (S && S.b.bandstand && h1 % 3 === 0){
+    const a = Math.PI*(0.95 + 1.1*((h2%100)/100));
+    return [BAND[0] + Math.cos(a)*(BAND_R+4), BAND[1] + Math.sin(a)*(BAND_R+4)];
+  }
+  // out of the hedges (the odd one is lost inside the clef, which is the joke) and off the bandstand
+  for (let k=0; k<8 && nearClef(x, y, 2.4); k++) x += x < CLEF_C[0] ? -2.5 : 2.5;
+  if (S && S.b.bandstand && Math.hypot(x-BAND[0], y-BAND[1]) < BAND_R+3) y = BAND[1] - BAND_R - 4;
   return [x,y];
 }
 const HALL_COLS = 7, HALL_ROWS = 9, HALL_AISLE = 72, HALL_DOOR_Y = 513;
@@ -260,7 +289,7 @@ function newGame(legacy=0, grads=[], stats=null, carry=null){
     era: c.era || 0, book: c.book || [], mentors: c.mentors || [], legends: c.legends || [], cards: c.cards || [],
     peak: 0,
     students: [], teachers: 0, rooms: 1, nextId: 1,
-    b: { piano:0, library:0, metro:0, cafe:0, hall:0, dropoff:0 },
+    b: { piano:0, library:0, metro:0, cafe:0, hall:0, dropoff:0, bandstand:0 },
     r: Object.fromEntries(RESEARCH.map(x=>[x.id,0])),
     auto: { registrar:false, coordinator:false, deputy:false, impresario:false },
     enq: CONFIG.ENQ_MAX, seasonT: 0, windowWas: false,
@@ -282,13 +311,13 @@ function fxMult(key){ let m=1; for (const f of S.fx) if (f[key]) m*=f[key]; retu
 function heritage(){ return (1+CONFIG.ALUMNI_MULT*S.alumni)*(1+CONFIG.LEGACY_MULT*S.legacy); }
 function practiceMult(){ return Math.pow(1.15,S.b.piano)*(1+0.05*S.r.scales)*heritage()*fxMult("practice")*(S.strike?0.6:1); }
 function feeMult(){ return Math.pow(1.15,S.b.library)*(1+0.05*S.r.sight)*heritage()*fxMult("fees"); }
-function renownMult(){ return Math.pow(1.15,S.b.library)*(1+0.10*S.r.aural)*heritage()*fxMult("fees"); }
+function renownMult(){ return Math.pow(1.15,S.b.library)*(1+0.10*S.r.aural)*(1+0.05*(S.b.bandstand||0))*heritage()*fxMult("fees"); }
 function tuitionMult(){ return 1+0.05*S.r.newsletter; }
 function decayMult(){ return Math.pow(0.92,S.b.metro)*(S.b.cafe?0.85:1)*Math.pow(0.96,S.r.stickers)*fxMult("decay"); }
 function roomCap(){ return CONFIG.ROOM_CAP; }
 function capacity(){ return S.rooms*roomCap(); }
 function enqMax(){ return CONFIG.ENQ_MAX + (S.b.dropoff?4:0); }
-function enqRate(){ return CONFIG.ENQ_RATE*(1+0.2*S.r.phone)*(S.b.dropoff?1.5:1); }
+function enqRate(){ return CONFIG.ENQ_RATE*(1+0.2*S.r.phone)*(S.b.dropoff?1.5:1)*(1+0.2*(S.b.bandstand||0)); }
 function supervises(){ return CONFIG.FOUNDER_COVERS + CONFIG.TEACHER_COVERS*S.teachers; }
 function coverage(){ return Math.min(1, supervises()/(S.students.length||1)); }
 function reqFor(g){ return CONFIG.REQ_BASE*Math.pow(CONFIG.REQ_GROWTH,g); }
