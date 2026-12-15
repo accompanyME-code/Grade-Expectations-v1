@@ -43,8 +43,13 @@ piano trio, string quartet, a Schubertiade and harp trio in the 1830s; string,
 piano, saxophone and barbershop quartets in the 1890s; a jazz quartet and others
 later. A crowd gathers in front, and skivers busk beside the stage.
 
+Like real students, many stop after Grade 8 or the AMusA (university, a job, an
+orchestra), the less gifted more often; it frees their room for a beginner, so the
+school never fills with one year group stuck in the long diploma years with no
+exams. An exam session with nobody ready says so.
+
 The ribbon under the exam bar is the road to LMusA: every student is a dot on a
-track from Preliminary to LMusA, the closest is named in gold, and pips count the
+track from Preliminary to LMusA, the closest is named in gold with a rough time until they are ready, and pips count the
 graduates still needed before the school can move. It glows when you can, and
 tapping it opens Office → Legacy.
 

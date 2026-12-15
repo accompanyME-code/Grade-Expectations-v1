@@ -370,6 +370,11 @@ function onGameEvent(type, d){
         spawnExtra({ x:from[0], y:from[1], color:"#8F8A82", skin:a?a.skin:pick(SKINS), path: back.concat(leaverPath()), speed: 16, ttl: 90, fade:true, kid:true, inst:d.s.instrument, cloud:true });
         floatText(x, y-4, "quit", "#9E2B25", { size:11 });
         toast(d.msg, "red"); sndFail();
+      } else if (d.kind === "moved"){
+        // off into the world with a suitcase: no fanfare, a quiet line in the log
+        spawnExtra({ x:BUS_DOOR[0], y:BUS_DOOR[1], color:pick(COAT_COLS), skin:a?a.skin:pick(SKINS), inst:d.s.instrument,
+          path: [[BUS_DOOR[0]+rand(20,40), 589], [BUS_DOOR[0]+(Math.random()<0.5?-1:1)*rand(90,150), 592]], speed: 18, ttl: 90, fade:true, kid:true });
+        floatText(BUS_DOOR[0], BUS_DOOR[1]-8, "Moves on", "#6E5A3A", { size:11, life:2 });
       } else {
         spawnExtra({ x:BUS_DOOR[0], y:BUS_DOOR[1], color:"#A87B1F", skin:a?a.skin:pick(SKINS), path: [[BUS_DOOR[0]+rand(30,50), 588], [BUS_DOOR[0]+rand(60,120), 592]], speed: 15, ttl: 90, fade:true, kid:true, look2:"grad" });
         floatText(BUS_DOOR[0], BUS_DOOR[1]-8, "🎓 Graduate!", "#6E4E0E", { size:14, life:2.6, serif:true });
@@ -405,6 +410,7 @@ function onGameEvent(type, d){
       const bits = [`<b>${d.pass} passed</b>`];
       if (d.hd) bits.push(`${d.hd} HD`);
       if (d.fail) bits.push(`${d.fail} not yet`);
+      if (d.moved) bits.push(`${d.moved} moved on`);
       if (d.pass+d.fail) toast(`Exam results: ${bits.join(" · ")} · +${fm$(d.fee)}`, d.hd||d.grad ? "gold" : "");
       if (d.pass) sndArp(d.hd ? [330,415,494,659] : [392,523]); else if (d.fail) sndFail();
       break;

@@ -27,6 +27,7 @@ const CONFIG = {
   MASTER_SECS: 7, MASTER_CD: 20,
   RECITAL_CD: 45, RECITAL_MOT: 35, RECITAL_SHOW: 18,
   SEASON_PERIOD: 48, SEASON_WINDOW: 12, BUS_TRIP: 7,
+  LEAVE_AFTER_G8: 0.45, LEAVE_AFTER_AMUSA: 0.30,     // most stop after Grade 8; the gifted rarely do
   EXAM_MIN_READY: 0.60, PASS_FLOOR: 0.75, FAIL_PROG_LOSS: 0.15, FAIL_MOT_LOSS: 25,
   ALUMNI_MULT: 0.04, LEGACY_MULT: 0.10, PRESTIGE_MIN_ALUMNI: 3,
   EVENT_GAP: [55,115], EXCUSE_GAP: [18,34], SURPRISE_GAP: [18,40], SURPRISE_TTL: 22,
@@ -487,6 +488,7 @@ function resolveExams(){
     const bits = [`${res.pass} passed`];
     if (res.hd) bits.push(`${res.hd} High Distinction${res.hd>1?"s":""}`);
     if (res.fail) bits.push(`${res.fail} not yet`);
+    if (res.moved) bits.push(`${res.moved} moved on`);
     log(`Exam results: ${bits.join(" · ")}. +${fm$(res.fee)}, +${fmt(res.ren)} renown.`, res.hd?"gold":"");
     log(`Examiner: "${pick(res.fail && Math.random()<0.4 ? DATA.failRemarks : DATA.passRemarks)}"`, "pen");
   }
@@ -513,7 +515,32 @@ function passExam(s, h, res){
     if (h===3) log(`${s.name} takes a High Distinction in ${CONFIG.GRADES[s.grade]}.`, "gold");
     s.grade++; s.prog = 0; s.mot = clamp(s.mot+15,0,100); s.zeroT = 0;
     res.list.push({ s, text: h===3?"HD":h===2?"DIST":h===1?"CREDIT":"PASS", tone: h===3?"brass":"red" });
+    maybeMoveOn(s, res);
   }
+}
+// Like real students, many stop after Grade 8 or the AMusA: university, a job, an
+// orchestra. It frees the room for a beginner, so the school never fills up with one
+// year group stuck in the long diploma years with nobody sitting exams.
+const MOVE_ON = [
+  "heads off to study medicine. The parents are thrilled.",
+  "joins the town orchestra, third desk.",
+  "starts teaching beginners on Saturday mornings.",
+  "leaves to read law, case firmly closed.",
+  "goes off to university, promising to keep practising.",
+  "decides that is quite enough exams for one lifetime.",
+  "joins a touring company and is never seen doing scales again.",
+];
+function maybeMoveOn(s, res){
+  const top = CONFIG.GRADES.length-1;
+  if (s.grade !== top-1 && s.grade !== top) return false;
+  const keen = clamp((1.45 - s.talent)/0.5, 0.15, 1);
+  const p = (s.grade === top ? CONFIG.LEAVE_AFTER_AMUSA : CONFIG.LEAVE_AFTER_G8)*keen;
+  if (Math.random() >= p) return false;
+  removeStudent(s);
+  S.stats.movedOn = (S.stats.movedOn||0) + 1; res.moved = (res.moved||0) + 1;
+  const msg = `${s.name} passes ${CONFIG.GRADES[s.grade-1]} and ${pick(MOVE_ON)}`;
+  log(msg); emit("leave", { s, kind:"moved", msg });
+  return true;
 }
 function failExam(s, res){
   S.stats.fails++; res.fail++;

@@ -489,6 +489,7 @@ const CONFIG = {
   MASTER_SECS: 7, MASTER_CD: 20,
   RECITAL_CD: 45, RECITAL_MOT: 35, RECITAL_SHOW: 18,
   SEASON_PERIOD: 48, SEASON_WINDOW: 12, BUS_TRIP: 7,
+  LEAVE_AFTER_G8: 0.45, LEAVE_AFTER_AMUSA: 0.30,     // most stop after Grade 8; the gifted rarely do
   EXAM_MIN_READY: 0.60, PASS_FLOOR: 0.75, FAIL_PROG_LOSS: 0.15, FAIL_MOT_LOSS: 25,
   ALUMNI_MULT: 0.04, LEGACY_MULT: 0.10, PRESTIGE_MIN_ALUMNI: 3,
   EVENT_GAP: [55,115], EXCUSE_GAP: [18,34], SURPRISE_GAP: [18,40], SURPRISE_TTL: 22,
@@ -949,6 +950,7 @@ function resolveExams(){
     const bits = [`${res.pass} passed`];
     if (res.hd) bits.push(`${res.hd} High Distinction${res.hd>1?"s":""}`);
     if (res.fail) bits.push(`${res.fail} not yet`);
+    if (res.moved) bits.push(`${res.moved} moved on`);
     log(`Exam results: ${bits.join(" · ")}. +${fm$(res.fee)}, +${fmt(res.ren)} renown.`, res.hd?"gold":"");
     log(`Examiner: "${pick(res.fail && Math.random()<0.4 ? DATA.failRemarks : DATA.passRemarks)}"`, "pen");
   }
@@ -975,7 +977,32 @@ function passExam(s, h, res){
     if (h===3) log(`${s.name} takes a High Distinction in ${CONFIG.GRADES[s.grade]}.`, "gold");
     s.grade++; s.prog = 0; s.mot = clamp(s.mot+15,0,100); s.zeroT = 0;
     res.list.push({ s, text: h===3?"HD":h===2?"DIST":h===1?"CREDIT":"PASS", tone: h===3?"brass":"red" });
+    maybeMoveOn(s, res);
   }
+}
+// Like real students, many stop after Grade 8 or the AMusA: university, a job, an
+// orchestra. It frees the room for a beginner, so the school never fills up with one
+// year group stuck in the long diploma years with nobody sitting exams.
+const MOVE_ON = [
+  "heads off to study medicine. The parents are thrilled.",
+  "joins the town orchestra, third desk.",
+  "starts teaching beginners on Saturday mornings.",
+  "leaves to read law, case firmly closed.",
+  "goes off to university, promising to keep practising.",
+  "decides that is quite enough exams for one lifetime.",
+  "joins a touring company and is never seen doing scales again.",
+];
+function maybeMoveOn(s, res){
+  const top = CONFIG.GRADES.length-1;
+  if (s.grade !== top-1 && s.grade !== top) return false;
+  const keen = clamp((1.45 - s.talent)/0.5, 0.15, 1);
+  const p = (s.grade === top ? CONFIG.LEAVE_AFTER_AMUSA : CONFIG.LEAVE_AFTER_G8)*keen;
+  if (Math.random() >= p) return false;
+  removeStudent(s);
+  S.stats.movedOn = (S.stats.movedOn||0) + 1; res.moved = (res.moved||0) + 1;
+  const msg = `${s.name} passes ${CONFIG.GRADES[s.grade-1]} and ${pick(MOVE_ON)}`;
+  log(msg); emit("leave", { s, kind:"moved", msg });
+  return true;
 }
 function failExam(s, res){
   S.stats.fails++; res.fail++;
@@ -1614,6 +1641,11 @@ function onGameEvent(type, d){
         spawnExtra({ x:from[0], y:from[1], color:"#8F8A82", skin:a?a.skin:pick(SKINS), path: back.concat(leaverPath()), speed: 16, ttl: 90, fade:true, kid:true, inst:d.s.instrument, cloud:true });
         floatText(x, y-4, "quit", "#9E2B25", { size:11 });
         toast(d.msg, "red"); sndFail();
+      } else if (d.kind === "moved"){
+        // off into the world with a suitcase: no fanfare, a quiet line in the log
+        spawnExtra({ x:BUS_DOOR[0], y:BUS_DOOR[1], color:pick(COAT_COLS), skin:a?a.skin:pick(SKINS), inst:d.s.instrument,
+          path: [[BUS_DOOR[0]+rand(20,40), 589], [BUS_DOOR[0]+(Math.random()<0.5?-1:1)*rand(90,150), 592]], speed: 18, ttl: 90, fade:true, kid:true });
+        floatText(BUS_DOOR[0], BUS_DOOR[1]-8, "Moves on", "#6E5A3A", { size:11, life:2 });
       } else {
         spawnExtra({ x:BUS_DOOR[0], y:BUS_DOOR[1], color:"#A87B1F", skin:a?a.skin:pick(SKINS), path: [[BUS_DOOR[0]+rand(30,50), 588], [BUS_DOOR[0]+rand(60,120), 592]], speed: 15, ttl: 90, fade:true, kid:true, look2:"grad" });
         floatText(BUS_DOOR[0], BUS_DOOR[1]-8, "🎓 Graduate!", "#6E4E0E", { size:14, life:2.6, serif:true });
@@ -1649,6 +1681,7 @@ function onGameEvent(type, d){
       const bits = [`<b>${d.pass} passed</b>`];
       if (d.hd) bits.push(`${d.hd} HD`);
       if (d.fail) bits.push(`${d.fail} not yet`);
+      if (d.moved) bits.push(`${d.moved} moved on`);
       if (d.pass+d.fail) toast(`Exam results: ${bits.join(" · ")} · +${fm$(d.fee)}`, d.hd||d.grad ? "gold" : "");
       if (d.pass) sndArp(d.hd ? [330,415,494,659] : [392,523]); else if (d.fail) sndFail();
       break;
@@ -3090,14 +3123,6 @@ function drawOverlay(quitters, ready){
   const c = octx;
   c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,ov.width,ov.height);
   c.setTransform(DPR,0,0,DPR,0,0);
-  if (TH.period){                                                           // name the two front rooms
-    c.save(); c.setTransform(DPR,0,0,DPR,0,0); c.font = "600 11px Georgia, serif"; c.textAlign = "center";
-    for (const [name,x,y] of [["Registrar",168,541],["Salon",220,548]]){
-      const p = toScreen(x, y), px = Array.isArray(p) ? p[0] : p.x, py = Array.isArray(p) ? p[1] : p.y, w = c.measureText(name).width+12;
-      c.fillStyle = "rgba(43,33,24,0.82)"; c.fillRect(px-w/2, py-9, w, 17); c.fillStyle = "#F2E8CF"; c.fillText(name, px, py+3.5);
-    }
-    c.restore();
-  }
   c.textAlign = "center"; c.textBaseline = "middle";
   // next plot label
   if (S.rooms < maxRooms()){
@@ -3125,6 +3150,12 @@ function drawOverlay(quitters, ready){
       c.fillStyle = "rgba(32,26,18,.72)"; roundRect(c, sx-w/2, sy, w, 15, 5); c.fill();
       c.fillStyle = "#E8D29A"; c.fillText(txt, sx, sy+7.5);
     });
+    // the two front rooms, on small plaques over their doors (only once zoomed in)
+    if (TH.period) for (const [name,x,y] of [["Registrar",168,541],["Salon",220,548]]){
+      const [sx,sy] = toScreen(x, y, 6), w = c.measureText(name).width + 10;
+      c.fillStyle = "rgba(32,26,18,.72)"; roundRect(c, sx-w/2, sy-7.5, w, 15, 5); c.fill();
+      c.fillStyle = "#E8D29A"; c.fillText(name, sx, sy);
+    }
     S.mentors.slice(0, MENTOR_SPOTS.length).forEach((m,i)=>{
       const [sx,sy] = toScreen(MENTOR_SPOTS[i][0], MENTOR_SPOTS[i][1], 9);
       const txt = "★ " + m.name, w = c.measureText(txt).width + 10;
@@ -3902,7 +3933,8 @@ function renderHud(){
     $("seasonC").textContent = `back in ${Math.ceil(S.bus.t)}s`;
     $("seasonBar").style.width = (100*(1-S.bus.t/CONFIG.BUS_TRIP))+"%";
   } else if (open){
-    $("seasonT").textContent = `Exam ${vehicle()} boarding`;
+    const nobody = !S.bus.riders.length && !readyCount();
+    $("seasonT").textContent = nobody ? "Nobody ready this session" : `Exam ${vehicle()} boarding`;
     $("seasonC").textContent = `leaves in ${Math.ceil(P-p)}s`;
     $("seasonBar").style.width = (100*(P-p)/Wn)+"%";
   } else {
@@ -3968,7 +4000,10 @@ function renderRoad(){
   if (lead){
     const r = Math.min(1, readiness(lead.s));
     const g = CONFIG.GRADES[lead.s.grade].replace("Preliminary", "Prelim");
-    leadTxt = `<span>Closest:</span><em>${esc(lead.s.name)}</em><span>· ${r >= 1 ? "ready for " + g : g + " " + Math.floor(100*r) + "%"}</span>`;
+    // how long until they're ready, at their usual pace (skiving included)
+    const rate = baseRate(lead.s)*motMult(lead.s), left = (1 - r)*reqFor(lead.s.grade)/Math.max(1e-6, rate);
+    const eta = r >= 1 ? "" : left < 90 ? ` · ~${Math.max(5, Math.round(left/5)*5)}s` : left < 5400 ? ` · ~${Math.round(left/60)} min` : "";
+    leadTxt = `<span>Closest:</span><em>${esc(lead.s.name)}</em><span>· ${r >= 1 ? "ready for " + g : g + " " + Math.floor(100*r) + "%" + eta}</span>`;
   }
   let title;
   if (ready) title = `🎓 ${a} graduates: tap to ${dest}`;

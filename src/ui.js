@@ -38,7 +38,8 @@ function renderHud(){
     $("seasonC").textContent = `back in ${Math.ceil(S.bus.t)}s`;
     $("seasonBar").style.width = (100*(1-S.bus.t/CONFIG.BUS_TRIP))+"%";
   } else if (open){
-    $("seasonT").textContent = `Exam ${vehicle()} boarding`;
+    const nobody = !S.bus.riders.length && !readyCount();
+    $("seasonT").textContent = nobody ? "Nobody ready this session" : `Exam ${vehicle()} boarding`;
     $("seasonC").textContent = `leaves in ${Math.ceil(P-p)}s`;
     $("seasonBar").style.width = (100*(P-p)/Wn)+"%";
   } else {
@@ -104,7 +105,10 @@ function renderRoad(){
   if (lead){
     const r = Math.min(1, readiness(lead.s));
     const g = CONFIG.GRADES[lead.s.grade].replace("Preliminary", "Prelim");
-    leadTxt = `<span>Closest:</span><em>${esc(lead.s.name)}</em><span>· ${r >= 1 ? "ready for " + g : g + " " + Math.floor(100*r) + "%"}</span>`;
+    // how long until they're ready, at their usual pace (skiving included)
+    const rate = baseRate(lead.s)*motMult(lead.s), left = (1 - r)*reqFor(lead.s.grade)/Math.max(1e-6, rate);
+    const eta = r >= 1 ? "" : left < 90 ? ` · ~${Math.max(5, Math.round(left/5)*5)}s` : left < 5400 ? ` · ~${Math.round(left/60)} min` : "";
+    leadTxt = `<span>Closest:</span><em>${esc(lead.s.name)}</em><span>· ${r >= 1 ? "ready for " + g : g + " " + Math.floor(100*r) + "%" + eta}</span>`;
   }
   let title;
   if (ready) title = `🎓 ${a} graduates: tap to ${dest}`;

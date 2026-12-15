@@ -1386,14 +1386,6 @@ function drawOverlay(quitters, ready){
   const c = octx;
   c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,ov.width,ov.height);
   c.setTransform(DPR,0,0,DPR,0,0);
-  if (TH.period){                                                           // name the two front rooms
-    c.save(); c.setTransform(DPR,0,0,DPR,0,0); c.font = "600 11px Georgia, serif"; c.textAlign = "center";
-    for (const [name,x,y] of [["Registrar",168,541],["Salon",220,548]]){
-      const p = toScreen(x, y), px = Array.isArray(p) ? p[0] : p.x, py = Array.isArray(p) ? p[1] : p.y, w = c.measureText(name).width+12;
-      c.fillStyle = "rgba(43,33,24,0.82)"; c.fillRect(px-w/2, py-9, w, 17); c.fillStyle = "#F2E8CF"; c.fillText(name, px, py+3.5);
-    }
-    c.restore();
-  }
   c.textAlign = "center"; c.textBaseline = "middle";
   // next plot label
   if (S.rooms < maxRooms()){
@@ -1421,6 +1413,12 @@ function drawOverlay(quitters, ready){
       c.fillStyle = "rgba(32,26,18,.72)"; roundRect(c, sx-w/2, sy, w, 15, 5); c.fill();
       c.fillStyle = "#E8D29A"; c.fillText(txt, sx, sy+7.5);
     });
+    // the two front rooms, on small plaques over their doors (only once zoomed in)
+    if (TH.period) for (const [name,x,y] of [["Registrar",168,541],["Salon",220,548]]){
+      const [sx,sy] = toScreen(x, y, 6), w = c.measureText(name).width + 10;
+      c.fillStyle = "rgba(32,26,18,.72)"; roundRect(c, sx-w/2, sy-7.5, w, 15, 5); c.fill();
+      c.fillStyle = "#E8D29A"; c.fillText(name, sx, sy);
+    }
     S.mentors.slice(0, MENTOR_SPOTS.length).forEach((m,i)=>{
       const [sx,sy] = toScreen(MENTOR_SPOTS[i][0], MENTOR_SPOTS[i][1], 9);
       const txt = "★ " + m.name, w = c.measureText(txt).width + 10;
