@@ -1349,6 +1349,8 @@ function leaverPath(){
 }
 function updateExtras(dt){
   for (const e of V.extras){
+    // the show is over: anyone who hasn't set off yet stays home
+    if (e.untilRecital && !V.recital && e.hideWhileWaiting){ e.ttl = 0; e.wait = 0; e.path = []; e.then = null; continue; }
     if (e.wait > 0){ e.wait -= dt; continue; }
     e.hideWhileWaiting = false;
     if (e.untilRecital && !e.path.length){
@@ -1357,6 +1359,7 @@ function updateExtras(dt){
       if (V.recital) continue;
       e.untilRecital = false; e.wait = rand(0.2, 3); continue;
     }
+    if (e.seat !== undefined && !e.untilRecital && e.path.length) e.seat = undefined;   // out of the chair: free
     if (e.path.length) e.seated = false;
     moveAgent(e, dt); e.ttl -= dt;
     if (!e.path.length && e.then && !e.untilRecital){ e.path = e.then(); e.then = null; if (e.hold) { e.wait = e.hold; e.hold = 0; } }
@@ -1519,17 +1522,23 @@ function onGameEvent(type, d){
       break;
     }
     case "recital": {
+      // a recital booked while the last one is still on (the cooldown is shorter than
+      // a show) joins it: no second crowd squeezing into the same chairs
+      if (V.recital){ floatText(HALL.x+HALL.w/2, HALL.y-4, "Encore!", "#6E4E0E", { size:14, life:2.4, serif:true }); sndArp([392,494]); break; }
       // up to seven performers, one of each instrument where possible
       const pool = S.students.filter(s=>!s.onBus).sort((a,b)=>b.grade-a.grade || a.id-b.id), perf = [], seen = new Set();
       for (const s of pool) if (perf.length < HALL_COLS && !seen.has(s.instrument)){ perf.push(s.id); seen.add(s.instrument); }
       for (const s of pool) if (perf.length < HALL_COLS && !perf.includes(s.id)) perf.push(s.id);
       V.recital = { perf, on:null, played:new Set(), t:0, gap:1.5, playT:0 };
       // the audience: families walk in from the street and take the rows behind
-      const aud = Math.min(HALL_COLS*(HALL_ROWS-1), 6 + Math.round(S.students.length*0.6));
+      // one person per chair: only the seats nobody from an earlier show is still in
+      const taken = new Set(V.extras.filter(e=>e.seat !== undefined).map(e=>e.seat)), free = [];
+      for (let k=HALL_COLS; k<HALL_COLS*HALL_ROWS; k++) if (!taken.has(k)) free.push(k);
+      const aud = Math.min(free.length, 6 + Math.round(S.students.length*0.6)), gap = Math.min(0.18, 6/Math.max(1,aud));
       for (let i=0;i<aud;i++){
-        const seat = HALL_COLS + i, inPath = hallPath(seat), out = inPath.slice(0, -1).reverse();
-        spawnExtra({ x: 200 + (Math.random()<0.5?-1:1)*rand(30,110), y: 595, wait: i*0.18, hideWhileWaiting:true, fade:true,
-          path: [[200,592],[200,586]].concat(inPath), speed: 26, untilRecital:true,
+        const seat = free[i], inPath = hallPath(seat), out = inPath.slice(0, -1).reverse();
+        spawnExtra({ x: 200 + (Math.random()<0.5?-1:1)*rand(30,110), y: 595, wait: i*gap, hideWhileWaiting:true, fade:true,
+          path: [[200,592],[200,586]].concat(inPath), speed: 26, untilRecital:true, seat,
           then: ()=>out.concat(leaverPath()), ttl: 400, phone: Math.random() < 0.45 });
       }
       // the accompanist arrives first, in concert black, and climbs the stage steps to the grand
