@@ -61,8 +61,8 @@ function vehicle(){ return era().vehicle || "bus"; }
 function nextEraIndex(){ const n = (S.era||0)+1; return n < ERAS.length && ERAS[n].built ? n : S.era||0; }
 // display names for facilities, where an era calls them something else
 const ERA_NAMES = {
-  salon: { bandstand:["Garden Gazebo","Sunday wind band. Enquiries +20%, renown +5% per level"], piano:["Concert Fortepiano","All practice ×1.15"], cafe:["Coffee House","Motivation decay −15%. Strong, black, non-negotiable."], dropoff:["Carriage Yard","Enquiries refill ×1.5, +4 max"], hall:["Music Salon","Unlocks recitals"], library:["Copyists' Library","Exam fees & renown ×1.15"] },
-  grand: { bandstand:["Cast-iron Bandstand","A brass band on the square. Enquiries +20%, renown +5% per level"], piano:["Iron-framed Grand","All practice ×1.15"], cafe:["Café-Konditorei","Motivation decay −15%. Cake is pedagogy."], dropoff:["Carriage Court","Enquiries refill ×1.5, +4 max"], hall:["Gilded Concert Hall","Unlocks recitals"], library:["Music Library","Exam fees & renown ×1.15"] },
+  salon: { bandstand:["Music Temple","An open-air stage for trios and quartets. Enquiries +20%, renown +5% per level"], piano:["Concert Fortepiano","All practice ×1.15"], cafe:["Coffee House","Motivation decay −15%. Strong, black, non-negotiable."], dropoff:["Carriage Yard","Enquiries refill ×1.5, +4 max"], hall:["Music Salon","Unlocks recitals"], library:["Copyists' Library","Exam fees & renown ×1.15"] },
+  grand: { bandstand:["Concert Pavilion","A gilded open-air stage for chamber music. Enquiries +20%, renown +5% per level"], piano:["Iron-framed Grand","All practice ×1.15"], cafe:["Café-Konditorei","Motivation decay −15%. Cake is pedagogy."], dropoff:["Carriage Court","Enquiries refill ×1.5, +4 max"], hall:["Gilded Concert Hall","Unlocks recitals"], library:["Music Library","Exam fees & renown ×1.15"] },
 };
 function fName(f){ const o = (ERA_NAMES[era().id]||{})[f.id]; return o ? o[0] : f.name; }
 function fDesc(f){ const o = (ERA_NAMES[era().id]||{})[f.id]; return o ? o[1] : f.desc; }
@@ -74,7 +74,7 @@ const FACILITIES = [
   { id:"cafe",    name:"Bubble Tea Kiosk",     desc:"Motivation decay −15%. Non-negotiable.", base:500, g:1,   max:1 },
   { id:"hall",    name:"Recital Hall",         desc:"Unlocks recitals",                       base:400, g:1,   max:1 },
   { id:"dropoff", name:"Car Park & Drop-off",  desc:"Enquiries refill ×1.5, +4 max",          base:350, g:1,   max:1 },
-  { id:"bandstand", name:"Band Shell",         desc:"Lunchtime concerts. Enquiries +20%, renown +5% per level", base:900, g:3.2, max:3 },
+  { id:"bandstand", name:"Open-air Stage",     desc:"Lunchtime chamber concerts. Enquiries +20%, renown +5% per level", base:900, g:3.2, max:3 },
 ];
 const RESEARCH = [
   { id:"scales",     name:"Scales Every Day",     desc:"Practice +5%",                  base:100, g:1.8,  max:20 },
@@ -225,8 +225,11 @@ const CLEF_PTS = (()=>{
   const l = P[P.length-1]; out.push([CLEF_C[0]+l[0]*CLEF_H, CLEF_C[1]+l[1]*CLEF_H]);
   return out;
 })();
-const BAND = [200, 447];                 // the bandstand, at the south end of the square
-const BAND_R = 9, BAND_FLOOR = 1.6;
+// the open-air stage, at the south end of the square, facing the gate
+const BAND = [200, 444], STAGE_W = 28, STAGE_D = 13, BAND_FLOOR = 2.0;
+// the hedge maze: a grid of 4-unit cells over the bed, the clef standing out inside it
+const MAZE = { x0:170, z0:336, cell:4, nx:15, nz:23 };
+function inMaze(x, y){ return x > MAZE.x0 && x < MAZE.x0+MAZE.nx*MAZE.cell && y > MAZE.z0 && y < MAZE.z0+MAZE.nz*MAZE.cell; }
 function nearClef(x, y, r){ for (const p of CLEF_PTS) if (Math.abs(p[0]-x) < r && Math.abs(p[1]-y) < r && Math.hypot(p[0]-x, p[1]-y) < r) return true; return false; }
 function courtSpot(seed){
   const h1 = hash(seed*7+3), h2 = hash(seed*13+11);
@@ -234,12 +237,17 @@ function courtSpot(seed){
   if (S && S.b.cafe && Math.hypot(x-KIOSK[0], y-KIOSK[1]) < 20) y += 26;
   // with a bandstand, a third of the loafers busk around it
   if (S && S.b.bandstand && h1 % 3 === 0){
-    const a = Math.PI*(0.95 + 1.1*((h2%100)/100));
-    return [BAND[0] + Math.cos(a)*(BAND_R+4), BAND[1] + Math.sin(a)*(BAND_R+4)];
+    // either side of the stage
+    return [BAND[0] + (h2%2 ? 1 : -1)*(STAGE_W/2 + 3 + (h2%5)), BAND[1] - 4 + (h1>>3)%10];
   }
-  // out of the hedges (the odd one is lost inside the clef, which is the joke) and off the bandstand
-  for (let k=0; k<8 && nearClef(x, y, 2.4); k++) x += x < CLEF_C[0] ? -2.5 : 2.5;
-  if (S && S.b.bandstand && Math.hypot(x-BAND[0], y-BAND[1]) < BAND_R+3) y = BAND[1] - BAND_R - 4;
+  // in the maze: the middle of a passage, never in a hedge (being lost in it is the joke)
+  if (inMaze(x, y)){
+    const C = MAZE.cell;
+    let i = Math.floor((x-MAZE.x0)/C), j = Math.floor((y-MAZE.z0)/C);
+    x = MAZE.x0 + (i+0.5)*C; y = MAZE.z0 + (j+0.5)*C;
+    for (let k=0; k<8 && nearClef(x, y, 2.2); k++){ i += i < MAZE.nx/2 ? -1 : 1; x = MAZE.x0 + (i+0.5)*C; }
+  }
+  if (S && S.b.bandstand && Math.abs(x-BAND[0]) < STAGE_W/2+2 && Math.abs(y-BAND[1]) < STAGE_D/2+4) y = BAND[1] + STAGE_D/2 + 7;
   return [x,y];
 }
 const HALL_COLS = 7, HALL_ROWS = 9, HALL_AISLE = 72, HALL_DOOR_Y = 513;

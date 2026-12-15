@@ -472,68 +472,173 @@ function eraStatue(b, x, z, yaw=0){
 const STATUE_SPOTS = [[153,290,Math.PI/2],[247,290,-Math.PI/2],[153,358,Math.PI/2],[247,358,-Math.PI/2],[153,424,Math.PI/2],[247,424,-Math.PI/2],
                       [128,576,0],[272,576,0],[112,576,0],[288,576,0]];
 
-/* ── the square: a treble clef in box hedge, and a bandstand for each era ── */
+/* ── the square: a hedge maze with a treble clef growing through it ── */
+// A real maze (a seeded depth-first carve over MAZE's grid) in clipped box hedge.
+// Every passage the clef runs through is opened up into gravel, and the clef itself
+// is taller, darker yew studded with roses, so it reads from above inside the maze.
+function mazeLayout(){
+  const { nx, nz, x0, z0, cell:C } = MAZE, rnd = mulberry32(1847), open = new Set();
+  const id = (i,j)=>j*nx+i, key = (p,q)=>p<q ? p+"|"+q : q+"|"+p;
+  const clef = new Uint8Array(nx*nz);
+  for (let j=0;j<nz;j++) for (let i=0;i<nx;i++) if (nearClef(x0+(i+0.5)*C, z0+(j+0.5)*C, 3.1)) clef[id(i,j)] = 1;
+  const seen = new Uint8Array(nx*nz), stack = [[Math.floor(nx/2), nz-1]];
+  seen[id(stack[0][0], stack[0][1])] = 1;
+  while (stack.length){
+    const [i,j] = stack[stack.length-1];
+    const nb = [[1,0],[-1,0],[0,1],[0,-1]].map(([di,dj])=>[i+di,j+dj]).filter(([p,q])=>p>=0&&q>=0&&p<nx&&q<nz&&!seen[id(p,q)]);
+    if (!nb.length){ stack.pop(); continue; }
+    const [p,q] = nb[Math.floor(rnd()*nb.length)];
+    open.add(key(id(i,j), id(p,q))); seen[id(p,q)] = 1; stack.push([p,q]);
+  }
+  const wall = (i,j,p,q)=>{
+    const inA = i>=0&&j>=0&&i<nx&&j<nz, inB = p>=0&&q>=0&&p<nx&&q<nz;
+    if (!inA || !inB){
+      // the outer hedge, with a gap in the middle of each side
+      const ci = Math.floor(nx/2), cj = Math.floor(nz/2);
+      if ((j<0||q<0||j>=nz||q>=nz) && (i===ci)) return false;
+      if ((i<0||p<0||i>=nx||p>=nx) && (j===cj)) return false;
+      return true;
+    }
+    if (clef[id(i,j)] || clef[id(p,q)]) return false;
+    return !open.has(key(id(i,j), id(p,q)));
+  };
+  return { wall, clef };
+}
 function clefParterre(b){
-  const [cx, cz] = CLEF_C, W = 60, D = 96, dark = "#4A6644", top = "#5C7A54";
-  bx(b, cx, 0.3, cz, W, 0.14, D, PAL.lawn);
-  // a low box edging, open in the middle of each long side (so you can get lost in it)
-  const edge = (x,z,lx,lz)=>bx(b, x, 0.4, z, lx, 0.9, lz, PAL.hedge);
-  edge(cx, cz-D/2, W, 1.2); edge(cx, cz+D/2, W, 1.2);
-  for (const sx of [-1, 1]){ edge(cx+sx*W/2, cz-D/4-2, 1.2, D/2-4); edge(cx+sx*W/2, cz+D/4+2, 1.2, D/2-4); }
-  // the clef itself, one clipped run of hedge from the curl to the tail
+  const { nx, nz, x0, z0, cell:C } = MAZE, W = nx*C, D = nz*C, T = 1.1;
+  const hedge = "#6F8A66", hedgeTop = "#86A07A", yew = "#34502F", yewTop = "#44623B";
+  bx(b, x0+W/2, 0.3, z0+D/2, W+2, 0.14, D+2, "#D9CDB0");                      // gravel
+  const { wall } = mazeLayout();
+  const run = (x1, z1, x2, z2)=>{
+    const horiz = z1 === z2, L = horiz ? x2-x1 : z2-z1;
+    const cx = (x1+x2)/2, cz = (z1+z2)/2, lx = horiz ? L+T : T, lz = horiz ? T : L+T;
+    bx(b, cx, 0.4, cz, lx, 1.7, lz, hedge); bx(b, cx, 2.1, cz, lx-0.3, 0.3, lz-0.3, hedgeTop);
+  };
+  // hedges along each grid line, merged into long runs
+  for (let j=0;j<=nz;j++){
+    let s0 = -1;
+    for (let i=0;i<=nx;i++){
+      const on = i < nx && wall(i, j-1, i, j);
+      if (on && s0 < 0) s0 = i;
+      if (!on && s0 >= 0){ run(x0+s0*C, z0+j*C, x0+i*C, z0+j*C); s0 = -1; }
+    }
+  }
+  for (let i=0;i<=nx;i++){
+    let s0 = -1;
+    for (let j=0;j<=nz;j++){
+      const on = j < nz && wall(i-1, j, i, j);
+      if (on && s0 < 0) s0 = j;
+      if (!on && s0 >= 0){ run(x0+i*C, z0+s0*C, x0+i*C, z0+j*C); s0 = -1; }
+    }
+  }
+  // the clef: one clipped run of yew from the curl to the tail, roses along the top
   for (let i=0;i<CLEF_PTS.length-1;i++){
     const [x1,z1] = CLEF_PTS[i], [x2,z2] = CLEF_PTS[i+1], dx = x2-x1, dz = z2-z1, L = Math.hypot(dx,dz);
     if (L < 0.01) continue;
     const ry = Math.atan2(-dz, dx), mx = (x1+x2)/2, mz = (z1+z2)/2;
-    bx(b, mx, 0.4, mz, L+0.9, 2.1, 2.5, dark, ry);
-    bx(b, mx, 2.5, mz, L+0.5, 0.45, 2.0, top, ry);
+    bx(b, mx, 0.4, mz, L+1, 2.8, 2.7, yew, ry);
+    bx(b, mx, 3.2, mz, L+0.6, 0.45, 2.2, yewTop, ry);
+    if (i % 3 === 0) bx(b, mx, 3.6, mz, 0.8, 0.5, 0.8, i % 2 ? "#B8434A" : "#E2B0B6");
   }
-  const [x0, z0] = CLEF_PTS[0];
-  b.add(G.ico1, M(x0, 1.6, z0, 1.9, 1.6, 1.9), dark);
-  b.add(G.ico1, M(cx + CLEF_DOT[0]*CLEF_H, 1.8, cz + CLEF_DOT[1]*CLEF_H, 3.2, 2.1, 3.2), dark);
+  const [cx0, cz0] = CLEF_PTS[0];
+  b.add(G.ico1, M(cx0, 1.9, cz0, 2.1, 1.9, 2.1), yew);
+  b.add(G.ico1, M(CLEF_C[0] + CLEF_DOT[0]*CLEF_H, 2.1, CLEF_C[1] + CLEF_DOT[1]*CLEF_H, 3.4, 2.6, 3.4), yew);
 }
-function bandstand(b, rb=b){   // rb: the roof, kept apart so it can fade during a concert
-  const [X, Z] = BAND, r = BAND_R, F = BAND_FLOOR;
-  const ring = (i, rr)=>{ const a = Math.PI/8 + i*Math.PI/4; return [X + Math.cos(a)*rr, Z + Math.sin(a)*rr]; };
-  // the eight bays between the posts; the front one (facing the gate) is left open
-  const bays = (fn)=>{ for (let i=0;i<8;i++){ const m = Math.PI/4 + i*Math.PI/4, rr = r*Math.cos(Math.PI/8), len = 2*r*Math.sin(Math.PI/8);
-    fn(X + Math.cos(m)*rr, Z + Math.sin(m)*rr, len, Math.atan2(-Math.cos(m), -Math.sin(m)), Math.abs(m - Math.PI/2) < 0.01); } };
-  const steps = (hex)=>{ bx(b, X, 0, Z+r+1.5, 5, 0.6, 1.6, hex); bx(b, X, 0, Z+r+0.4, 5, 1.1, 1.2, hex); };
-  if (TH.id === "salon"){
-    // 1830s: a white timber gazebo, lattice rails and a shingled roof
-    b.add(G.cyl, M(X, F/2, Z, 2*r+1, F, 2*r+1), "#B8A88A");
-    b.add(G.cyl, M(X, F+0.05, Z, 2*r, 0.1, 2*r), "#C9AE86");
-    for (let i=0;i<8;i++){ const [px,pz] = ring(i, r-0.4); bx(b, px, F, pz, 0.6, 6.2, 0.6, "#F1EBDF"); }
-    bays((x,z,len,ry,front)=>{
-      if (!front){ bx(b, x, F, z, len, 1.3, 0.3, "#F1EBDF", ry); bx(b, x, F+0.5, z, len-0.4, 0.12, 0.32, "#B8A88A", ry); }
-      bx(rb, x, F+5.6, z, len, 0.6, 0.4, "#F1EBDF", ry);
-    });
-    rb.add(G.cone8, M(X, F+6.2+2.4, Z, 2*r+3, 4.8, 2*r+3, Math.PI/8), "#6B4A3A");
-    urn(rb, X, F+11, Z, 0.8, "#E6DCC6");
-    steps("#B8A88A");
-  } else if (TH.id === "grand"){
-    // 1890s: cast iron on a stone drum, gilded frieze, a copper ogee roof and a lantern
-    b.add(G.cyl, M(X, F/2, Z, 2*r+1.2, F, 2*r+1.2), "#D8CDB6");
-    b.add(G.cyl, M(X, F-0.3, Z, 2*r+1.4, 0.4, 2*r+1.4), "#B5AA94");
-    b.add(G.cyl, M(X, F+0.05, Z, 2*r, 0.1, 2*r), "#A88A66");
-    for (let i=0;i<8;i++){ const [px,pz] = ring(i, r-0.5); bx(b, px, F, pz, 0.45, 7, 0.45, "#2F4A3E"); bx(b, px, F+6.2, pz, 1.1, 0.8, 1.1, "#2F4A3E"); }
-    bays((x,z,len,ry,front)=>{
-      if (!front){ bx(b, x, F+1.1, z, len, 0.18, 0.2, "#2F4A3E", ry); bx(b, x, F+0.2, z, len, 0.15, 0.2, "#2F4A3E", ry);
-        for (const t of [-0.25, 0, 0.25]) bx(b, x + Math.cos(-ry)*len*t, F+0.2, z - Math.sin(-ry)*len*t, 0.12, 0.9, 0.12, "#2F4A3E"); }
-      bx(rb, x, F+7, z, len, 0.7, 0.3, "#C9A24A", ry);
-    });
-    rb.add(G.cone8, M(X, F+7.7+2, Z, 2*r+2.4, 4, 2*r+2.4, Math.PI/8), "#6E8F7E");
-    rb.add(G.cyl, M(X, F+12, Z, 2.4, 1.6, 2.4), "#2F4A3E");
-    rb.add(G.cone8, M(X, F+13.6, Z, 3, 1.8, 3, Math.PI/8), "#6E8F7E");
-    rb.add(G.ico, M(X, F+14.9, Z, 0.9, 1.2, 0.9), PAL.brass);
-    steps("#D8CDB6");
-  } else {
-    // later: a white band shell, its curved back to the north
-    b.add(G.cyl, M(X, F/2, Z, 2*r, F, 2*r), "#D9D4CA");
-    for (let k=0;k<9;k++){
-      const a = Math.PI + (k+0.5)/9*Math.PI, h = 6 + 5*Math.sin((k+0.5)/9*Math.PI), x = X + Math.cos(a)*r, z = Z + Math.sin(a)*r;
-      bx(b, x, F, z, 2*r*Math.sin(Math.PI/18)+0.5, h, 0.5, "#F2EFE8", Math.atan2(-Math.cos(a), -Math.sin(a)));
+
+/* ── the open-air stage: a raised platform facing the gate, tall parts at the back ── */
+const STAGE_PIANO = { x:191.5, z:442.5, yaw:-1.264, scale:0.8 };
+STAGE_PIANO.bench = [STAGE_PIANO.x + Math.sin(STAGE_PIANO.yaw)*2.72, STAGE_PIANO.z + Math.cos(STAGE_PIANO.yaw)*2.72];
+const STAGE_STOOLS = [[193, 446.6], [208.5, 446.6]];
+function shellDome(b, cx, cz, R, y0, N, h1, h2, tilt, colA, colB, rib){
+  // half a dome open to the south: a ring of upright panels, then a ring leaning in
+  const w = 2*R*Math.sin(Math.PI/(2*N)) + 0.35;
+  for (let k=0;k<N;k++){
+    const a = Math.PI + (k+0.5)/N*Math.PI, ry = Math.atan2(-Math.cos(a), -Math.sin(a)), c = k%2 ? colA : colB;
+    bx(b, cx + Math.cos(a)*R, y0, cz + Math.sin(a)*R, w, h1, 0.5, c, ry);
+    const rr = R - Math.sin(tilt)*h2/2;
+    b.add(G.box, M(cx + Math.cos(a)*rr, y0 + h1 + Math.cos(tilt)*h2/2, cz + Math.sin(a)*rr, w*0.86, h2, 0.5, ry, tilt), c);
+  }
+  if (rib) for (let k=0;k<=N;k++){
+    const a = Math.PI + k/N*Math.PI;
+    bx(b, cx + Math.cos(a)*(R-0.35), y0, cz + Math.sin(a)*(R-0.35), 0.35, h1+0.2, 0.35, rib);
+    const rr = R - 0.35 - Math.sin(tilt)*h2/2;
+    b.add(G.box, M(cx + Math.cos(a)*rr, y0 + h1 + Math.cos(tilt)*h2/2, cz + Math.sin(a)*rr, 0.35, h2, 0.35, Math.atan2(-Math.cos(a), -Math.sin(a)), tilt), rib);
+  }
+}
+function lyre(b, x, y, z, s, hex){
+  // the emblem of music: two curving arms, a yoke, strings
+  for (const sx of [-1, 1]){
+    b.add(G.box, M(x + sx*0.75*s, y + 1.1*s, z, 0.32*s, 1.6*s, 0.3*s, 0, 0, -sx*0.28), hex);
+    b.add(G.box, M(x + sx*0.85*s, y + 2.1*s, z, 0.3*s, 0.7*s, 0.3*s, 0, 0, sx*0.35), hex);
+  }
+  bx(b, x, y + 0.15*s, z, 1.3*s, 0.3*s, 0.3*s, hex);
+  bx(b, x, y + 2.3*s, z, 2.1*s, 0.25*s, 0.3*s, hex);
+  for (const sx of [-0.3, 0, 0.3]) bx(b, x + sx*s, y + 0.3*s, z, 0.06*s, 2.0*s, 0.08*s, hex);
+}
+function bandstand(b){
+  const [X, Z] = BAND, W = STAGE_W, D = STAGE_D, F = BAND_FLOOR, x1 = X-W/2, x2 = X+W/2, zb = Z-D/2, zf = Z+D/2;
+  const salon = TH.id === "salon", isGrand = TH.id === "grand";
+  const body = salon ? "#D9CDB3" : isGrand ? "#C2A98A" : "#D9D4CA";
+  const trim = salon ? "#E8DFCC" : isGrand ? "#E2D6BE" : "#ECE8DF";
+  const base = salon ? "#B9AD94" : isGrand ? "#8E7A62" : "#B8B2A6";
+  const floor = salon ? "#A9855E" : isGrand ? "#7A5A3E" : "#9A8F80";
+  // the platform: plinth, panelled front, cornice, boards, steps up the middle
+  bx(b, X, 0, Z, W+1, 0.4, D+1, base);
+  bx(b, X, 0.4, Z, W, F-0.7, D, body);
+  bx(b, X, F-0.3, Z, W+0.8, 0.3, D+0.8, trim);
+  bx(b, X, F, Z, W-0.4, 0.06, D-0.4, floor);
+  for (let x=x1+1.6; x<x2-0.5; x+=1.6) bx(b, x, F+0.06, Z, 0.08, 0.02, D-0.6, "#5A4030");
+  for (const sx of [-1, 1]) for (let k=0;k<3;k++) bx(b, X + sx*(5 + k*3.2), 0.7, zf+0.04, 2.4, F-1.3, 0.1, base);
+  bx(b, X, 0, zf+0.5, 7, F*2/3, 1, trim); bx(b, X, 0, zf+1.5, 7, F/3, 1, trim);
+  // a piano lives on stage left, and two chairs for the cellist or harpist
+  grand(b, STAGE_PIANO.x, STAGE_PIANO.z, STAGE_PIANO.yaw, STAGE_PIANO.scale, F);
+  for (const [sx,sz] of STAGE_STOOLS){ bx(b, sx, F, sz-0.6, 1.4, 1.5, 1.4, "#5A3A28"); bx(b, sx, F+1.5, sz-1.3, 1.4, 1.6, 0.25, "#5A3A28"); }
+  // front rail either side of the steps
+  const railC = salon ? "#F1EBDF" : isGrand ? "#2F4A3E" : "#9A958C";
+  for (const [ra, rb2] of [[x1+0.6, X-4], [X+4, x2-0.6]]){
+    bx(b, (ra+rb2)/2, F+1.05, zf-0.45, rb2-ra, 0.25, 0.4, salon ? trim : railC);
+    const step = salon ? 1.1 : 1.4;
+    for (let x=ra; x<=rb2+0.01; x+=step){
+      if (salon) b.add(G.cyl, M(x, F+0.55, zf-0.45, 0.42, 1.0, 0.42), railC);
+      else bx(b, x, F, zf-0.45, 0.14, 1.1, 0.14, railC);
     }
-    steps("#D9D4CA");
+    for (const px of [ra, rb2]){
+      bx(b, px, F, zf-0.45, 0.9, 1.5, 0.9, salon ? trim : railC);
+      if (salon) urn(b, px, F+1.5, zf-0.45, 0.7, "#E6DCC6"); else b.add(G.ico, M(px, F+1.75, zf-0.45, 0.6, 0.6, 0.6), PAL.brass);
+    }
+  }
+  if (salon){
+    // 1830s: a garden temple of music. Six columns carry an entablature and a pediment
+    // with a gilt lyre; a niched wall behind makes the backdrop
+    bx(b, X, F, zb+0.4, W-1, 7.6, 0.7, "#E2D6BE");
+    for (const sx of [-1, 1]){ bx(b, X + sx*7.5, F+1.6, zb+0.8, 3, 4.6, 0.12, "#C9BC9F"); urn(b, X + sx*7.5, F+1.7, zb+1.2, 0.9, "#E6DCC6"); }
+    for (let k=0;k<6;k++){
+      const x = x1 + 1.6 + k*(W-3.2)/5, z = zb+2;
+      bx(b, x, F, z, 1.9, 0.5, 1.9, trim);
+      b.add(G.cyl, M(x, F+0.5+3.4, z, 1.35, 6.8, 1.35), "#F1EBDF");
+      bx(b, x, F+7.3, z, 2.1, 0.45, 2.1, trim);
+    }
+    bx(b, X, F+7.75, zb+1.6, W+0.4, 1.2, 3.6, "#EEE6D4");
+    bx(b, X, F+8.95, zb+1.6, W+1.4, 0.4, 4.2, trim);
+    const pr = 3.6, half = W/2 + 0.7, ang = Math.atan2(pr, half), len = Math.hypot(half, pr);
+    for (let k=0;k<6;k++){ const t = (k+0.5)/6; bx(b, X, F+9.35 + t*pr*0.95 - pr*0.95/12, zb+1.5, 2*half*(1-t), pr*0.95/6, 3.4, "#EEE6D4"); }
+    for (const sx of [-1, 1]) b.add(G.box, M(X + sx*half/2, F+9.35 + pr/2, zb+1.5, len, 0.5, 4.2, 0, 0, -sx*ang), trim);
+    lyre(b, X, F+9.6, zb+3.25, 1.05, PAL.brass);
+    urn(b, X, F+9.35+pr, zb+1.5, 0.8, "#E6DCC6");
+    for (const sx of [-1, 1]) topiary(b, X + sx*(W/2+3), zf+1.5, 0.8);
+  } else if (isGrand){
+    // 1890s: a concert pavilion. A gilded acoustic shell, gas footlights, pennants
+    shellDome(b, X, zf-3, D-3, F, 12, 6.2, 5.2, 0.6, "#F1E7D0", "#E7D9BC", "#C9A24A");
+    for (let k=0;k<=24;k++){ const a = Math.PI + k/24*Math.PI, R = D-3 - Math.sin(0.6)*5.2; bx(b, X + Math.cos(a)*R, F+6.2+Math.cos(0.6)*5.2, zf-3 + Math.sin(a)*R, 0.9, 0.5, 0.9, "#C9A24A"); }
+    lyre(b, X, F+11.6, zb+0.6, 1.25, PAL.brass);
+    for (const sx of [-1, 1]){
+      const px = X + sx*(D-3)*0.75, pz = zf-3 - (D-3)*0.6;
+      bx(b, px, F+10, pz, 0.25, 5, 0.25, "#2F4A3E");
+      bx(b, px + sx*1.2, F+13.8, pz, 2.4, 1.1, 0.1, "#9E2B25");
+      gasLamp(b, X + sx*(W/2+1.6), zf+1.6, 7, false);
+    }
+  } else {
+    // later: a plain concrete band shell
+    shellDome(b, X, zf-3, D-3, F, 10, 6, 5, 0.55, "#F2EFE8", "#E8E4DB", null);
   }
 }

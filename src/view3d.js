@@ -1080,7 +1080,7 @@ function disposeTree(root){
 }
 function rebuildCampus(){
   if (campusGroup){ scene.remove(campusGroup); disposeTree(campusGroup); }
-  campusGroup = new T.Group(); bandRoof = null;
+  campusGroup = new T.Group();
   campusGroup.add(buildCampus());
   // per-room light: warm when students are practising, dim when empty
   const pg = new T.PlaneGeometry(1,1); pg.rotateX(-Math.PI/2);
@@ -1316,7 +1316,7 @@ function render(){
       yaw = !slot ? 0 : slot.kind==="studio" && a.inst==="piano" ? Math.PI : sideYaw(slot.side); a.yaw = yaw;
       if (a.room < S.rooms) occ[a.room]++;
     }
-    else if (a.slack && busking(a)){ pose = "play"; yaw = Math.atan2(a.x-BAND[0], a.y-BAND[1]); }   // busking for coins by the bandstand
+    else if (a.slack && busking(a)){ pose = "play"; yaw = 0; }   // busking for coins by the bandstand
     else if (a.slack){ pose = "phone"; yaw = a.yaw ?? ((hash(a.id*29)%628)/100); }
     else { pose = "idle"; yaw = a.yaw || 0; }
     figure({ x:a.x, z:a.y, yaw, pose, inst:a.inst, ...a.look, cloud:a.sulk, noKb: pose==="keys", elev: onStage(a) ? 1.6 : 0 });
@@ -1326,7 +1326,7 @@ function render(){
   for (const e of V.extras){
     if (e.wait > 0 && e.hideWhileWaiting) continue;
     if (!e.look){ e.look = lookFor(1000 + Math.floor(Math.random()*1e6)); e.look.shirt = e.color; }
-    let pose = e.path.length ? "walk" : (e.wait > 0 || e.seated ? "sit" : e.play ? "play" : "idle");
+    let pose = e.path.length ? "walk" : (e.wait > 0 || e.seated ? "sit" : e.play ? (e.keys ? "keys" : "play") : "idle");
     let yaw = e.path.length ? facing(e, e.path[0][0], e.path[0][1]) : (pose==="sit" ? Math.PI : (e.yaw||0));
     if (e.accomp && !e.path.length){
       // the accompanist at the grand: playing whenever a soloist is on stage, otherwise hands in lap
@@ -1368,28 +1368,14 @@ function render(){
     nextPlot.userData.plane.material.opacity = af ? 0.55 + 0.15*Math.sin(t*3) : 0.35;
   }
   if (pendulum) pendulum.userData.holder.rotation.z = Math.sin(t*3.2)*0.45;
-  fadeBandRoof();
   renderer.render(scene, camera);
   drawOverlay(quitters, ready);
 }
-const MENTOR_SPOTS = [[176,441],[224,441],[200,466]];   // by the bandstand
-// the bandstand's roof is its own see-through-able mesh: from the game's high camera it
-// would otherwise hide the band completely
-let bandRoof = null;
-function addBandstand(b){
-  const rb = new Batch(); bandstand(b, rb);
-  if (!rb.p.length) return;
-  const m = rb.mesh(true, false); m.material.transparent = true; m.userData.op = 1;
-  bandRoof = m; campusGroup.add(m);
-}
-function fadeBandRoof(){
-  if (!bandRoof) return;
-  const want = V.band && V.band.on && V.band.t < V.band.len - 1 ? 0.18 : 1, u = bandRoof.userData;
-  u.op += (want - u.op)*0.08;
-  bandRoof.material.opacity = u.op; bandRoof.material.depthWrite = u.op > 0.97; bandRoof.castShadow = u.op > 0.5;
-}
-function onBand(e){ return S.b.bandstand && Math.abs(e.x-BAND[0]) < BAND_R-1 && Math.abs(e.y-BAND[1]) < BAND_R-1 && Math.hypot(e.x-BAND[0], e.y-BAND[1]) < BAND_R-0.8; }
-function busking(a){ return S.b.bandstand && a.inst !== "piano" && !a.path.length && Math.hypot(a.x-BAND[0], a.y-BAND[1]) < BAND_R+6; }
+const MENTOR_SPOTS = [[169,446],[231,446],[174,463]];   // either side of the stage
+// the open-air stage (the facility keeps its old id, "bandstand", for saves)
+function addBandstand(b){ bandstand(b); }
+function onBand(e){ return S.b.bandstand && Math.abs(e.x-BAND[0]) < STAGE_W/2-0.3 && Math.abs(e.y-BAND[1]) < STAGE_D/2-0.3; }
+function busking(a){ return S.b.bandstand && a.inst !== "piano" && !a.path.length && !onBand(a) && Math.abs(a.x-BAND[0]) < STAGE_W/2+8 && Math.abs(a.y-BAND[1]) < STAGE_D/2+2; }
 function onStage(a){ return S.b.hall && a.y < HALL.y+22 && a.x > HALL.x && a.x < HALL.x+HALL.w; }
 function putCar(x, y, yaw, c){ L(x, 0.2, y, 0, yaw, 0); put("car", IDENT, LM, c); if (IM.horse) put("horse", IDENT, LM, HORSE_COLS[Math.floor(Math.abs(x*0.37+y))%HORSE_COLS.length]); }
 const IDENT = new T.Matrix4();

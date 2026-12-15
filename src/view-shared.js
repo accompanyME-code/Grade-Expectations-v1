@@ -87,16 +87,53 @@ function updateRecital(dt){
   if (ready === undefined) return;
   R.on = ready; R.played.add(ready); R.playT = 0;
 }
-// The bandstand: every minute or so a little band walks in, plays a set on the
-// platform facing the gate, and a few passers-by stop to listen. Skiving students
-// busk around it in between.
-V.band = null; V.bandNext = 12;
+// The open-air stage: every minute or so a trio or quartet walks out and plays a
+// set, a real chamber line-up of the period, in turn; passers-by stop to listen.
+// Skiving students busk beside the stage in between.
+const ENSEMBLES = {
+  salon: [
+    { name:"Piano Trio",        i:["piano","violin","cello"] },
+    { name:"String Quartet",    i:["violin","violin","violin","cello"] },      // the viola looks like a violin from up here
+    { name:"A Schubertiade",    i:["piano","voice","guitar"] },
+    { name:"Harp Trio",         i:["harp","violin","cello"] },
+  ],
+  grand: [
+    { name:"String Quartet",    i:["violin","violin","violin","cello"] },
+    { name:"Saxophone Quartet", i:["saxophone","saxophone","saxophone","saxophone"] },
+    { name:"Piano Quartet",     i:["piano","violin","violin","cello"] },
+    { name:"Barbershop Quartet",i:["voice","voice","voice","voice"] },
+    { name:"Piano Trio",        i:["piano","violin","cello"] },
+  ],
+  other: [
+    { name:"Jazz Quartet",      i:["piano","saxophone","trumpet","cello"] },
+    { name:"String Quartet",    i:["violin","violin","violin","cello"] },
+    { name:"Saxophone Quartet", i:["saxophone","saxophone","saxophone","saxophone"] },
+    { name:"Guitar Trio",       i:["guitar","guitar","guitar"] },
+  ],
+};
+const SEATED = new Set(["cello","harp"]);
+// where everyone goes: with a piano, the pianist takes the bench and the rest stand to
+// its right; without, the two chairs at the ends take the cello or harp
+const SPOTS_PIANO = [[200, 447.8], [204.5, 448.2]], SPOTS_FREE = [[198.2, 448], [203.2, 448.2]];
+function ensembleSpots(list){
+  const out = [], piano = list.includes("piano"), stand = (piano ? SPOTS_PIANO : SPOTS_FREE).slice();
+  const chairs = piano ? [STAGE_STOOLS[1]] : STAGE_STOOLS.slice();
+  const extraStand = piano ? [[208.5, 447.2]] : [[193, 447.4], [208.5, 447.4]];
+  for (const inst of list){
+    if (inst === "piano"){ out.push({ inst, at:STAGE_PIANO.bench, keys:true, yaw:STAGE_PIANO.yaw + Math.PI }); continue; }
+    let at = SEATED.has(inst) && chairs.length ? chairs.shift() : (stand.shift() || chairs.shift() || extraStand.shift());
+    if (SEATED.has(inst)) at = [at[0], at[1] - 0.2];
+    out.push({ inst, at, yaw: (BAND[0] - at[0])*0.035 });
+  }
+  return out;
+}
+V.band = null; V.bandNext = 12; V.bandIdx = 0;
 function updateBand(dt){
   if (!S.b.bandstand){ V.band = null; return; }
   V.buskAcc = (V.buskAcc||0) + dt;
   if (V.buskAcc > 0.9){
     V.buskAcc = 0;
-    const b = [...V.agents.values()].filter(a=>a.slack && !a.hidden && !a.path.length && a.inst !== "piano" && Math.hypot(a.x-BAND[0], a.y-BAND[1]) < BAND_R+6);
+    const b = [...V.agents.values()].filter(a=>a.slack && !a.hidden && !a.path.length && a.inst !== "piano" && Math.abs(a.x-BAND[0]) < STAGE_W/2+8 && Math.abs(a.y-BAND[1]) < STAGE_D/2+2 && Math.abs(a.x-BAND[0]) > STAGE_W/2);
     if (b.length){ const a = pick(b); noteBurst(a.x, a.y-2, a.color); }
   }
   if (!V.band){ V.bandNext -= dt; if (V.bandNext <= 0) startBand(); return; }
@@ -107,28 +144,31 @@ function updateBand(dt){
   if (B.t > B.len){ V.band = null; V.bandNext = 55 - 8*S.b.bandstand + rand(0, 20); }
 }
 function startBand(){
-  if (V.extras.some(e=>e.untilBand)){ V.bandNext = 5; return; }   // the last band is still packing up
-  const [X, Z] = BAND, n = 3 + S.b.bandstand;
-  const insts = (era().instruments || INSTRUMENTS.map(i=>i.name)).filter(i=>!["piano","harp","cello"].includes(i));
-  V.band = { t:0, len: 42 + 4*S.b.bandstand, noteAcc:0, on:false };
-  const inPath = [[200,592],[200,586],F,R1,R2,R3,R4,[X, Z+BAND_R+3],[X, Z+BAND_R-1]];
-  const outPath = ()=>[[X, Z+BAND_R+3],R4,R3,R2,R1,F].concat(leaverPath());
-  for (let i=0;i<n;i++){
-    // a half circle on the back of the platform, facing the gate
-    const a = Math.PI + (i+0.5)/n*Math.PI, x = X + Math.cos(a)*(BAND_R-3.2), z = Z + Math.sin(a)*(BAND_R-3.6) + 1;
-    spawnExtra({ x: 200 + (Math.random()<0.5?-1:1)*rand(30,90), y: 595, wait: i*0.7, hideWhileWaiting:true, fade:true,
-      path: inPath.concat([[x,z]]), speed: 24, untilBand:true, play:true, inst: pick(insts), yaw: 0, ttl: 300, then: outPath });
-  }
-  // listeners gather in front and at the sides, facing the band
-  const m = 2 + 2*S.b.bandstand;
+  if (V.extras.some(e=>e.untilBand)){ V.bandNext = 5; return; }   // the last group is still packing up
+  const [X, Z] = BAND, zf = Z + STAGE_D/2;
+  const list = ENSEMBLES[era().id] || ENSEMBLES.other, ens = list[V.bandIdx++ % list.length];
+  V.band = { t:0, len: 44 + 4*S.b.bandstand, noteAcc:0, on:false, name:ens.name };
+  const inPath = [[200,592],[200,586],F,R1,R2,R3,R4,[X, zf+4],[X, zf-1.6]];
+  const outPath = ()=>[[X, zf-1.6],[X, zf+4],R4,R3,R2,R1,F].concat(leaverPath());
+  ensembleSpots(ens.i).forEach((p,i)=>{
+    // off the steps, along the front of the stage, then to their place
+    const via = [p.at[0], zf-1.6];
+    spawnExtra({ x: 200 + (Math.random()<0.5?-1:1)*rand(30,90), y: 595, wait: i*0.8, hideWhileWaiting:true, fade:true,
+      path: inPath.concat([via, p.at]), speed: 24, untilBand:true, play:true, keys:!!p.keys, inst:p.inst, yaw:p.yaw, ttl: 300,
+      color: era().id === "salon" ? pick(["#2B2B33","#3A2E2A","#2E3A34"]) : "#1E1E24",
+      then: ()=>[via].concat(outPath()) });
+  });
+  // listeners gather in two loose rows in front, facing the stage
+  const m = 3 + 2*S.b.bandstand, cols = Math.ceil(m/2);
   for (let i=0;i<m;i++){
-    const a = -0.1*Math.PI + (i+0.5)/m*1.2*Math.PI, r = BAND_R + 5 + rand(0, 3);
-    const x = X + Math.cos(a)*r, z = Math.min(468, Z + Math.sin(a)*r);
-    spawnExtra({ x: 200 + (Math.random()<0.5?-1:1)*rand(30,110), y: 595, wait: 2 + i*0.9, hideWhileWaiting:true, fade:true,
+    const r = i%2, c = Math.floor(i/2);
+    let x = X + (c - (cols-1)/2)*6.2 + rand(-1,1); if (!r && Math.abs(x-X) < 4) x += x < X ? -4 : 4;
+    const z = zf + 6 + r*5 + rand(0, 1.5);
+    spawnExtra({ x: 200 + (Math.random()<0.5?-1:1)*rand(30,110), y: 595, wait: 3 + i*0.9, hideWhileWaiting:true, fade:true,
       path: [[200,592],[200,586],F,R1,R2,R3,R4,[x,z]], speed: 22, untilBand:true, yaw: Math.atan2(X-x, Z-z), ttl: 300,
       then: ()=>[R4,R3,R2,R1,F].concat(leaverPath()), kid: Math.random() < 0.3 });
   }
-  floatText(X, Z-BAND_R-4, era().id === "grand" ? "Brass band!" : era().id === "salon" ? "Sunday band!" : "Lunchtime concert!", "#6E4E0E", { size:13, life:2.4, serif:true });
+  floatText(X, Z - STAGE_D/2 - 6, ens.name + "!", "#6E4E0E", { size:13, life:2.6, serif:true });
 }
 function makeAgent(s, x, y){
   return { id:s.id, x, y, path:[], goal:null, hidden:false,
