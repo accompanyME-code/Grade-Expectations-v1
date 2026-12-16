@@ -205,8 +205,10 @@ function sideYaw(side){ return { R:-Math.PI/2, L:Math.PI/2, T:0, B:Math.PI }[sid
 const RUG_COLS = ["#9E2B25","#3D6E8C","#6B3550","#A87B1F","#2E6B6B","#54507A"];
 const POSTERS = ["#C8463A","#3B7DB8","#E0A63A","#4C9A6A","#8A5BB0","#E8E2D4"];
 // a single-person practice room: one upright against the back wall, one music stand
+const ROOM_FLOORS = [null, "#A47A52", "#7A3238"];      // panelled timber, concert-spec velvet
 function buildCell(b, slot, i){
-  slab(b, slot, 0, FLOOR_Y, i%2 ? PAL.floorA : PAL.floorB);
+  const lv = roomLv(i);
+  slab(b, slot, 0, FLOOR_Y, lv ? ROOM_FLOORS[lv] : i%2 ? PAL.floorA : PAL.floorB);
   const side = slot.side, yaw = sideYaw(side);              // yaw faces the piano wall
   const fx = Math.sin(yaw), fz = Math.cos(yaw);              // unit vector toward the piano wall
   const cx = slot.x+slot.w/2, cz = slot.y+slot.h/2, half = (side==="L"||side==="R" ? slot.w : slot.h)/2;
@@ -221,7 +223,22 @@ function buildCell(b, slot, i){
   // a small rug and, now and then, a poster or a pot plant by the door
   const [rx,rz] = at(9.4);
   const rugs = TH.rug || RUG_COLS;
-  bx(b, rx, FLOOR_Y, rz, side==="L"||side==="R" ? 4.2 : 6, 0.05, side==="L"||side==="R" ? 6 : 4.2, rugs[hash(i*7)%rugs.length]);
+  const v = side==="L"||side==="R";
+  bx(b, rx, FLOOR_Y, rz, v ? 4.2 : 6, 0.05, v ? 6 : 4.2, lv === 2 ? "#E9D9B4" : rugs[hash(i*7)%rugs.length]);
+  if (lv){
+    // acoustic panels: timber slats down both side walls
+    const lh = (v ? slot.h : slot.w)/2 - 0.75, pc = lv === 2 ? "#5A3A26" : "#7E5A3C";
+    for (const d of [2.6, 5.4, 8.2]) for (const sd of [-1, 1]){
+      const [qx,qz] = at(d);
+      bx(b, qx + fz*lh*sd, FLOOR_Y+1.2, qz - fx*lh*sd, v ? 2 : 0.35, 3.6, v ? 0.35 : 2, pc);
+    }
+  }
+  if (lv === 2){
+    // concert spec: a brass reading lamp by the stand
+    const [lx,lz] = at(8.2), o = -2.6;
+    bx(b, lx + fz*o, FLOOR_Y, lz - fx*o, 0.25, 4.6, 0.25, PAL.brass);
+    bx(b, lx + fz*o, FLOOR_Y+4.4, lz - fx*o, 1.3, 0.8, 1.3, "#FFE3A0");
+  }
   const h = hash(i*11)%5;
   if (h === 0){ const [qx,qz] = at(11.2); b.add(G.ico, M(qx - fz*3, FLOOR_Y+1.4, qz + fx*3, 1.9, 2.4, 1.9), "#5E8A68"); }
   if (h === 1){

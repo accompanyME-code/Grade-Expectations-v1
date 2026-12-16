@@ -66,13 +66,24 @@ orchestra), the less gifted more often; it frees their room for a beginner, so t
 school never fills with one year group stuck in the long diploma years with no
 exams. An exam session with nobody ready says so.
 
-The diploma years are the long wait, so late in a campus there are two ways to
-spend surplus fees on them. The **Guest Virtuoso Residency** (a facility, five
-levels from $150k, ×4 each) speeds AMusA and LMusA practice by 40% a level, up to
-×3. The **Diploma Intensive** chip appears once anyone is in a diploma year: it
-moves every AMusA and LMusA student 30% through their year, costs about 45
-seconds of income (a five-minute average of exam fees plus running profit, at
-least $20k), rises ×1.4 with each use on that campus, and has a 30-second cooldown.
+The senior years are the long wait, so there are ways to spend surplus money on them:
+
+- **Guest Virtuoso Residency** (a chip that appears once anyone reaches Grade 8):
+  every Grade 8, AMusA and LMusA student jumps 25% through their year and gains
+  20 motivation. It costs two minutes of income (tuition plus a five-minute
+  average of exam fees, at least $20k) and has a 30-second cooldown.
+- **Endowed Scholarship Chair** (a facility, five levels from $150k, ×4 each):
+  new students' talent floor +0.05 a level, and Grade 8+ practice +30% a level.
+- **Room upgrades** (Build → Rooms & staff): each practice room can be fitted
+  with Acoustic Panelling (practice +20%, motivation decay −15%), then Concert
+  Spec (+50% and −30% in total), up to ten rooms at a time, cheapest first. A
+  room's upgrade costs 4× (then 12×) what that room cost to build, so a full
+  1890s campus takes about $30M and $90M. Panelling opens at the third academy
+  title and Concert Spec at the fourth; panelled rooms have timber floors and
+  wall slats, concert-spec rooms velvet floors and a brass lamp.
+
+The LMusA graduates needed to move rise with each era: 2 in the 1830s, then 3,
+4, 5 and 6 in the 2020s and the clouds.
 
 Long practice wings are broken into sections of seven rooms: alternate sections
 carry a coloured runner and a coloured wall cap, and a landing with a brass
@@ -123,5 +134,5 @@ With Playwright installed, these run the game logic headless (`index.html?sim`):
 ```bash
 node tools/sim.js active 3 2      # style (active|idle), runs, hours
 node tools/sim2.js 2 120          # balanced staffing vs never hiring teachers, runs, minutes
-node tools/sim3.js active 2 8 3   # prestige pacing: style, runs, graduates needed to move, sites
+node tools/sim3.js active 2 0 3   # prestige pacing: style, runs, graduates needed (0 = each era's own), sites
 ```

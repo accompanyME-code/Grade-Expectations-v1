@@ -470,12 +470,18 @@ function onGameEvent(type, d){
       floatText(HALL.x+HALL.w/2, HALL.y-4, S.legends.length ? hallName()+"!" : "Recital!", "#6E4E0E", { size:14, life:2.4, serif:true });
       sndArp([330,392,494]); break;
     }
+    case "residency": {
+      V.masterUntil = V.t + 9;
+      S.students.filter(isSenior).slice(0, 60).forEach((st,i)=>{ const s = ROOM_SLOTS[st.room]; if (s) setTimeout(()=>noteBurst(s.x+s.w/2, s.y+s.h/2, "#C9962E"), i*30); });
+      break;
+    }
     case "masterclass": {
       V.masterUntil = V.t + 9;
       S.students.slice(0, 60).forEach((st,i)=>{ const s = ROOM_SLOTS[st.room]; if (s) setTimeout(()=>noteBurst(s.x+s.w/2, s.y+s.h/2, "#A87B1F"), i*25); });
       sndArp([392,494]); break;
     }
     case "built": {
+      if (d.what === "roomup") for (const i of d.rooms.slice(0, 10)){ const s = ROOM_SLOTS[i]; if (s) floatText(s.x+s.w/2, s.y+s.h/2, d.tier === 2 ? "Concert spec" : "Panelled", "#6E4E0E", { size:11 }); }
       if (d.what === "room"){ V.built[d.i] = V.t; const s = ROOM_SLOTS[d.i]; floatText(s.x+s.w/2, s.y+s.h/2, "Room ready", "#6E4E0E", { size:12 }); }
       V.staticDirty = true; fitCamera(); sndClick(); sheetDirty = true;
       break;

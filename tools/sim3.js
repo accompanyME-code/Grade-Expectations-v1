@@ -1,6 +1,6 @@
 // Prestige pacing: how long each site takes to reach N graduates, playing actively
 // or idly, moving on as soon as the target is reached.
-//   node tools/sim3.js [active|idle] [runs] [graduates needed] [sites]
+//   node tools/sim3.js [active|idle] [runs] [graduates needed, or 0 for each era's own] [sites]
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch();
@@ -25,6 +25,7 @@ const { chromium } = require('playwright');
             if (w) G.pep(w);
             G.masterclass();
             if (s.money > (30+12*s.students.length)*3) G.recital();
+            if (s.money > G.residencyCost()*3) G.residency();
           }
           for (let k=0;k<6;k++){
             const opts=[];
@@ -32,6 +33,7 @@ const { chromium } = require('playwright');
             if (s.students.length > G.supervises()) opts.push([G.teacherCost()*0.8, ()=>G.hireTeacher()]);
             for (const f of G.FACILITIES) if (s.b[f.id]<f.max) opts.push([G.fCost(f), ()=>G.buyFacility(f)]);
             for (const x of G.RESEARCH) if (s.r[x.id]<x.max) opts.push([G.rCost(x), ()=>G.buyResearch(x)]);
+            for (const t of [1,2]){ const pl = G.roomUpPlan(t, Infinity); if (pl.rooms.length) opts.push([pl.cost/pl.rooms.length*2, ()=>G.upgradeRooms(t)]); }
             for (const a of G.AUTOMATIONS) if (!s.auto[a.id] && s.renown>=a.renown) opts.push([a.cash, ()=>G.buyAuto(a)]);
             opts.sort((a,b)=>a[0]-b[0]);
             if (!opts.length || !opts[0][1]()) break;
@@ -39,8 +41,8 @@ const { chromium } = require('playwright');
         }
         const s=S(), m = (s.stats.playSec-start)/60;
         for (const n of [1,3,5,8]) if (s.alumni>=n && !marks['g'+n]) marks['g'+n] = Math.round(m*10)/10;
-        if (s.alumni >= need){
-          legs.push({ era:s.era, ...marks, rooms:s.rooms, legacy:s.legacy });
+        if (s.alumni >= (need || G.prestigeNeed(s.era))){
+          legs.push({ era:s.era, min:Math.round(m*10)/10, ...marks, panelled:G.roomsAtTier(1), concert:G.roomsAtTier(2), chair:s.b.chair, rooms:s.rooms, legacy:s.legacy });
           G.prestige(); start = S().stats.playSec; marks = {};
         }
       }

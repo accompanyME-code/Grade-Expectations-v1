@@ -63,10 +63,10 @@ function renderHud(){
   $("enqTxt").textContent = quick ? fm$(roomCost()) : full ? (S.rooms >= maxRooms() ? "campus full" : "rooms full") : `${enqN} ${enqN===1?"enquiry":"enquiries"} waiting`;
   $("holdRing").setAttribute("stroke-dashoffset", (314.16*(1 - S.enq/enqMax())).toFixed(1));
   $("holdBtn").classList.toggle("pulse", S.stats.enrolled < 3 && !full);
-  const dn = diplomaCount(), ic = intensiveCost();
-  $("intensiveBtn").style.display = dn ? "" : "none";
-  $("intensiveBtn").disabled = S.intensiveCd>0 || S.money<ic;
-  { const h = S.intensiveCd>0 ? `<span class="wide">Intensive </span>${Math.ceil(S.intensiveCd)}s` : `🎓 <span class="wide">Intensive </span>${fm$(ic)}`; if ($("intensiveBtn").innerHTML !== h) $("intensiveBtn").innerHTML = h; }
+  const vn = seniorCount(), vc = residencyCost(), vb = $("residencyBtn");
+  vb.style.display = vn ? "" : "none";
+  vb.disabled = S.residencyCd>0 || S.money<vc;
+  { const h = S.residencyCd>0 ? `🎻 <span class="wide">Residency </span>${Math.ceil(S.residencyCd)}s` : `🎻 <span class="wide">Residency </span>${fm$(vc)}`; if (vb.innerHTML !== h) vb.innerHTML = h; }
   $("masterBtn").disabled = S.masterCd>0 || !S.students.length;
   $("masterBtn").textContent = S.masterCd>0 ? `Masterclass ${Math.ceil(S.masterCd)}s` : "Masterclass";
   const rc = recitalCost();
@@ -86,7 +86,7 @@ const roadDots = [], roadSeen = new Set();
 let roadBuilt = false, roadWasReady = null, roadKey = "";
 function journey(s){ return Math.min(1, (s.grade + Math.min(1, readiness(s)))/CONFIG.GRADES.length); }
 function renderRoad(){
-  const track = $("roadTrack"), G = CONFIG.GRADES.length, need = CONFIG.PRESTIGE_MIN_ALUMNI;
+  const track = $("roadTrack"), G = CONFIG.GRADES.length, need = prestigeNeed();
   if (!roadBuilt){
     roadBuilt = true;
     let h = '<div class="line"></div>';
@@ -141,6 +141,7 @@ function anythingAffordable(){
   if (S.rooms < maxRooms() && S.money >= roomCost()) return true;
   if (S.money >= teacherCost() && S.students.length > supervises()) return true;
   for (const f of FACILITIES) if (S.b[f.id] < f.max && S.money >= fCost(f)) return true;
+  if (roomUpPlan(1).ok) return true;
   for (const x of RESEARCH) if (S.r[x.id] < x.max && S.money >= rCost(x)) return true;
   for (const a of AUTOMATIONS) if (!S.auto[a.id] && S.renown >= a.renown && S.money >= a.cash) return true;
   return false;
@@ -182,6 +183,14 @@ function renderSheets(force=false){
     c1.appendChild(shopRow("Practice Room", `· ${S.rooms}/${Math.max(S.rooms, maxRooms())}`, `A practice room for one more student. Appears on the next dashed plot.`, maxed?"Full":fm$(roomCost()), maxed || S.money<roomCost(), maxed, buyRoom));
     const cov = Math.min(S.students.length, supervises());
     c1.appendChild(shopRow("Hire Teacher", `· ${S.teachers} on staff`, `Supervises ${CONFIG.TEACHER_COVERS} students (now ${cov}/${S.students.length} supervised). Salary ${fm$(salaryTotal()+CONFIG.TEACHER_SALARY*Math.pow(CONFIG.TEACHER_SALARY_G,S.teachers))}/s after hire.`, fm$(teacherCost()), S.money<teacherCost(), false, hireTeacher));
+    for (let t=1;t<ROOM_TIERS.length;t++){
+      const T = ROOM_TIERS[t], have = roomsAtTier(t), base = roomsAtTier(t-1) - have, plan = roomUpPlan(t), next = plan.rooms.length ? plan : roomUpPlan(t, Infinity);
+      const n = Math.min(ROOM_BATCH, base);
+      if (t > 1 && !have && !roomsAtTier(t-1)) continue;                 // concert spec appears once some rooms are panelled
+      if (!roomTierOpen(t)){ c1.appendChild(shopRow(T.name, "", `${T.desc}. Opens when the academy becomes a ${(era().tiers||TIERS)[T.unlock]}.`, "🔒", true, false, ()=>{})); continue; }
+      const btn = !base ? (have >= S.rooms ? "Done" : "—") : `×${(plan.ok ? plan : next).rooms.length} ${fm$((plan.ok ? plan : next).cost)}`;
+      c1.appendChild(shopRow(T.name, `· ${have}/${S.rooms} rooms`, `${T.desc}. Fits out up to ${ROOM_BATCH} rooms at a time, cheapest first${t>1?"; needs panelled rooms":""}.`, btn, !plan.ok || !base, have >= S.rooms, ()=>upgradeRooms(t)));
+    }
     camp.innerHTML = '<div class="sect">Rooms &amp; staff</div>'; camp.appendChild(c1);
     const c2 = document.createElement("div"); c2.className = "card";
     for (const f of FACILITIES){
@@ -274,7 +283,7 @@ function renderLegacy(){
       <li>This campus is kept as a postcard.</li>
     </ul>`;
   $("prestigeName").textContent = fresh ? "Start again on a fresh site" : `Move to ${N.label}`;
-  $("prestigeInfo").textContent = ok ? `You leave behind the students, the money and the buildings.` : `Graduate ${CONFIG.PRESTIGE_MIN_ALUMNI} students to LMusA first (you have ${S.alumni}).`;
+  $("prestigeInfo").textContent = ok ? `You leave behind the students, the money and the buildings.` : `Graduate ${prestigeNeed()} students to LMusA first (you have ${S.alumni}).`;
   $("prestigeBtn").disabled = !ok;
   if (!prestigeArmed) $("prestigeBtn").textContent = fresh ? "Re-found" : "Move";
   $("legacyBig").textContent = S.legacy;
@@ -373,7 +382,7 @@ $("stuEnter").onclick = ()=>{ const s = S.students.find(x=>x.id===stuOpen); if (
 $("buildBtn").onclick = ()=>showSheet(openSheet==="buildSheet" ? null : "buildSheet");
 $("officeBtn").onclick = ()=>showSheet(openSheet==="officeSheet" ? null : "officeSheet");
 $("masterBtn").onclick = masterclass;
-$("intensiveBtn").onclick = ()=>{ if (intensive()){ sndArp && sndArp([523,659,784]); toast(`🎓 Diploma Intensive: every AMusA and LMusA student is ${Math.round(INTENSIVE.BITE*100)}% further on.`, "gold"); } };
+$("residencyBtn").onclick = ()=>{ const n = seniorCount(); if (residency()){ sndArp && sndArp([523,659,784]); toast(`🎻 A guest virtuoso coaches ${n} senior student${n===1?"":"s"}: each is ${Math.round(RESIDENCY.BURST*100)}% further through their year.`, "gold"); } };
 $("recitalBtn").onclick = ()=>recital(false);
 $("sendBtn").onclick = ()=>{ const n = sendReady(); if (n) { sndArp([392,494,587]); } };
 function syncMute(){ $("muteBtn").style.opacity = muted ? 0.35 : 1; $("muteBtn").textContent = muted ? "♪̸" : "♪"; $("muteBtn").setAttribute("aria-pressed", muted); }
@@ -549,7 +558,7 @@ document.getElementById("recenterBtn").addEventListener("click", ()=>{
 
 /* ── test/simulation hook ── */
 window.__GE = { get S(){ return S; }, set S(v){ S = v; }, tick, newGame, enrol, buyRoom, hireTeacher, buyFacility, buyResearch, buyAuto,
-  sendReady, masterclass, recital, intensive, intensiveCost, diplomaCount, pep, prestige, canPrestige, prestigePreview, maxRooms, ERAS, readiness, capacity, roomCost, teacherCost, fCost, rCost,
+  sendReady, masterclass, recital, residency, residencyCost, seniorCount, prestigeNeed, upgradeRooms, roomUpPlan, roomsAtTier, roomLv, pep, prestige, canPrestige, prestigePreview, maxRooms, ERAS, readiness, capacity, roomCost, teacherCost, fCost, rCost,
   supervises, coverage, netIncome, windowOpen, FACILITIES, RESEARCH, AUTOMATIONS, CONFIG, MAX_ROOMS, enrolFree,
   setEmit: f=>{ emit = f; } };
 
