@@ -300,7 +300,13 @@ function wingSection(slot){
   return Math.floor(k/SECTION);
 }
 function sectionColour(wing, n){ const acc = TH.rug || RUG_COLS; return acc[((n-1)/2 + wing.charCodeAt(0) + wing.length) % acc.length]; }
-function sectionCap(slot){ const n = wingSection(slot); return n % 2 ? sectionColour(slot.wing, n) : PAL.wallCap; }
+// each wing also gets its own tint of the era's wall cap, so W1, E1, W2 and E2 read
+// as four different buildings rather than one grid
+function wingTrim(wing){
+  const acc = TH.rug || RUG_COLS, i = WINGS.findIndex(w=>w.id===wing);
+  return "#" + col(PAL.wallCap).clone().lerp(col(acc[(i+1) % acc.length]), 0.32).getHexString();
+}
+function sectionCap(slot){ const n = wingSection(slot); return n % 2 ? sectionColour(slot.wing, n) : wingTrim(slot.wing); }
 // a carpet runner down the corridor of every other section, in that section's colour
 function runner(b, x, z, lx, lz, hex){ bx(b, x, FLOOR_Y-0.02, z, lx, 0.05, lz, hex); }
 function landing(b, x, z, along){
@@ -312,6 +318,50 @@ function landing(b, x, z, along){
   for (const s of [-1, 1]){
     const px = x + (along ? 0 : s*(COR_W/2-0.9)), pz = z + (along ? s*(COR_W/2-0.9) : 0);
     bx(b, px, FLOOR_Y, pz, 1.2, 1.2, 1.2, "#B07A52"); b.add(G.ico, M(px, FLOOR_Y+2, pz, 1.9, 2.1, 1.9, x), "#5E8A68");
+  }
+}
+// a transom arch over the corridor where each section starts: piers set into the
+// walls, a lintel, and a stepped crown in the wing's trim (a keystone in the old eras)
+function transomArch(b, x, z, along, hex){
+  const half = COR_W/2, H = WALL_H + 1.6, L = COR_W + 1.6;
+  const stone = TH.cloud ? "#FFFFFF" : TH.id === "concrete" ? "#B0ABA0" : TH.id === "harbour" ? "#D8D2C4" : TH.period ? "#E6DCC6" : PAL.wall;
+  const X = (a, l)=>along ? a : l, Z = (a, l)=>along ? l : a;       // a: thickness along the corridor, l: span across it
+  for (const sd of [-1, 1]){
+    const px = x + (along ? 0 : sd*half), pz = z + (along ? sd*half : 0);
+    bx(b, px, 0, pz, 1.1, H, 1.1, stone);
+    bx(b, px, H, pz, 1.4, 0.35, 1.4, hex);
+  }
+  bx(b, x, H, z, X(0.9, L), 0.9, Z(0.9, L), stone);
+  bx(b, x, H+0.9, z, X(1.0, L*0.66), 0.7, Z(1.0, L*0.66), hex);
+  if (TH.period){
+    bx(b, x, H+1.6, z, X(0.9, L*0.34), 0.7, Z(0.9, L*0.34), stone);
+    bx(b, x, H+2.3, z, X(1.0, 1.1), 0.8, Z(1.0, 1.1), PAL.brass);           // keystone
+  } else if (TH.cloud) bx(b, x, H+1.6, z, X(0.4, L*0.5), 0.25, Z(0.4, L*0.5), GLOW);
+  else if (TH.id === "deco") for (const k of [-1, 0, 1]) bx(b, x + (along ? 0 : k*1.6), H+1.6, z + (along ? k*1.6 : 0), X(0.7, 0.6), 1.2 - Math.abs(k)*0.5, Z(0.7, 0.6), GILT);
+}
+// halfway along each section: a bench against one wall and a potted palm against the
+// other, set between two doors so nobody's way in is blocked
+function alcove(b, x, z, along, flip){
+  const off = COR_W/2 - 0.95, sd = flip ? -1 : 1;
+  const wood = TH.cloud ? "#F2F0F8" : TH.id === "concrete" ? "#C8642E" : TH.id === "harbour" ? "#B88A5A" : TH.period ? "#6B4630" : "#7A5B4F";
+  const leg = TH.cloud ? GLOW : TH.later ? "#3A3A40" : "#4A3020";
+  // the bench: two legs, a seat and a back against the wall
+  const bxp = x + (along ? 0 : sd*off), bzp = z + (along ? sd*off : 0);
+  for (const e of [-1.7, 1.7]) bx(b, bxp + (along ? e : 0), FLOOR_Y, bzp + (along ? 0 : e), along ? 0.3 : 1.1, 1.1, along ? 1.1 : 0.3, leg);
+  bx(b, bxp, FLOOR_Y+1.1, bzp, along ? 4.4 : 1.3, 0.3, along ? 1.3 : 4.4, wood);
+  const bk = 0.55*sd;
+  bx(b, bxp + (along ? 0 : bk), FLOOR_Y+1.4, bzp + (along ? bk : 0), along ? 4.4 : 0.25, 1.6, along ? 0.25 : 4.4, wood);
+  // a lamp on the wall above it
+  const lx = bxp + (along ? 0 : sd*0.55), lz = bzp + (along ? sd*0.55 : 0);
+  bx(b, lx, FLOOR_Y+4.2, lz, 0.5, 0.9, 0.5, TH.cloud ? GLOW : "#FFE3A0");
+  // the palm opposite
+  const px = x + (along ? 0 : -sd*off), pz = z + (along ? -sd*off : 0);
+  b.add(G.cyl6, M(px, FLOOR_Y+0.65, pz, 1.5, 1.3, 1.5), TH.cloud ? "#FFFFFF" : TH.id === "deco" ? "#2E4A3E" : "#B07A52");
+  b.add(G.cyl6, M(px, FLOOR_Y+2.4, pz, 0.28, 2.6, 0.28), "#7A5A3A");
+  const leaf = TH.cloud ? "#8EB89A" : "#4F7D5A";
+  for (let i=0;i<6;i++){
+    const a = i*Math.PI/3 + (x+z)*0.37;
+    b.add(G.box, M(px + Math.cos(a)*1.0, FLOOR_Y+3.4, pz - Math.sin(a)*1.0, 2.3, 0.12, 0.75, a, 0, -0.5), leaf);
   }
 }
 // the corridor floor and end walls of each wing, under whichever cells are built
@@ -326,7 +376,8 @@ function buildCorridors(b){
       bx(b, c, 0, (top + w.y+w.len)/2, COR_W, FLOOR_Y-0.05, w.y+w.len-top, TH.id==="grand" ? "#EDE6D6" : TH.id==="salon" ? "#B8AD98" : "#D8CDBB");
       if (TH.id === "grand"){ for (let y = top; y < w.y+w.len-0.1; y += 4) for (const dx of [-2, 2]) if (((y-top)/4 + (dx>0)) % 2 < 1) bx(b, c+dx, FLOOR_Y-0.05, y+2, 4, 0.03, 4, "#2A2622"); }
       else for (let y = top+3; y < w.y+w.len; y += 6) bx(b, c, FLOOR_Y-0.05, y, COR_W-0.4, 0.02, 0.12, TH.id==="salon" ? "#A39880" : "#C9BDA8");
-      for (let k=SECTION; k*CELL_W < w.len; k+=SECTION){ const y = w.y + w.len - k*CELL_W; if (y > top + 3) landing(b, c, y, false); }
+      for (let k=SECTION; k*CELL_W < w.len; k+=SECTION){ const y = w.y + w.len - k*CELL_W; if (y > top + 3){ landing(b, c, y, false); transomArch(b, c, y, false, sectionColour(w.id, k/SECTION)); } }
+      for (let n=0; (n*SECTION+4)*CELL_W < w.len; n++){ const y = w.y + w.len - (n*SECTION+4)*CELL_W; if (y > top + 3) alcove(b, c, y, false, (n + w.id.length) % 2); }
       for (let n=1; n*SECTION*CELL_W < w.len; n+=2){
         const yb = w.y + w.len - n*SECTION*CELL_W - 3, ya = Math.max(top, w.y + w.len - (n+1)*SECTION*CELL_W + 3);
         if (yb - ya > 2) runner(b, c, (ya+yb)/2, COR_W-3.4, yb-ya, sectionColour(w.id, n));
@@ -354,7 +405,8 @@ function buildCorridors(b){
       for (const d of [84,316]) bx(b, d, 0, c+COR_W/2+CELL_D/2, 5, 0.25, CELL_D+1, PAL.path);
       const x1 = Math.min(...xs), x2 = Math.max(...xs)+CELL_W;
       const has = new Set(xs.map(x=>Math.round((x-w.x)/CELL_W)));
-      for (let k=SECTION; k*CELL_W < w.len; k+=SECTION) if (has.has(k-1) && has.has(k)) landing(b, w.x + k*CELL_W, c, true);
+      for (let k=SECTION; k*CELL_W < w.len; k+=SECTION) if (has.has(k-1) && has.has(k)){ landing(b, w.x + k*CELL_W, c, true); transomArch(b, w.x + k*CELL_W, c, true, sectionColour(w.id, k/SECTION)); }
+      for (let n=0; (n*SECTION+4)*CELL_W < w.len; n++){ const k = n*SECTION+4; if (has.has(k-1) && has.has(k) && ![84,316].some(d=>Math.abs(Math.floor((d-w.x)/CELL_W) - k + 0.5) < 1)) alcove(b, w.x + k*CELL_W, c, true, n % 2); }
       for (const k of has){ const n = Math.floor(k/SECTION); if (n % 2 === 0) continue;
         const a = w.x + k*CELL_W + (k % SECTION === 0 ? 3 : 0), e = w.x + (k+1)*CELL_W - ((k+1) % SECTION === 0 ? 3 : 0);
         runner(b, (a+e)/2, c, e-a+0.02, COR_W-3.4, sectionColour(w.id, n)); }
@@ -1231,11 +1283,26 @@ function rebuildCampus(){
     const long = s.w >= s.h, L = long ? x2-x1 : z2-z1, ang = Math.atan2(3.4, L);
     sb.add(G.box, M((x1+x2)/2, 2.1, long ? z1 : (z1+z2)/2, long ? Math.hypot(L,3.4) : 0.3, 0.3, long ? 0.3 : Math.hypot(L,3.4), 0, long ? 0 : -ang, long ? ang : 0), pole);
     bx(sb, (x1+x2)/2, 3.95, long ? z1+1 : (z1+z2)/2, long ? x2-x1 : 2, 0.25, long ? 2 : z2-z1, plank);   // a plank walk
+    // foundation pegs just outside each corner (timber stakes in the old eras, dressed
+    // stone later, glowing studs in the clouds), with a footing stone between pairs
+    const stoneE = !TH.period && !TH.cloud;
+    const peg = TH.cloud ? "#E8ECF6" : stoneE ? "#B8B0A2" : "#7A5634", pegTop = TH.cloud ? GLOW : stoneE ? "#D8D2C4" : "#C9A878";
+    const ox1 = s.x-0.7, ox2 = s.x+s.w+0.7, oz1 = s.y-0.7, oz2 = s.y+s.h+0.7;
+    for (const [px,pz] of [[ox1,oz1],[ox2,oz1],[ox1,oz2],[ox2,oz2]]){
+      bx(sb, px, 0, pz, 1.3, 1.6, 1.3, peg); bx(sb, px, 1.6, pz, 1.0, 0.35, 1.0, pegTop);
+    }
+    for (const [px,pz] of [[(ox1+ox2)/2,oz1],[(ox1+ox2)/2,oz2],[ox1,(oz1+oz2)/2],[ox2,(oz1+oz2)/2]]) bx(sb, px, 0, pz, 1.6, 0.6, 1.6, peg);
     const scaf = sb.mesh(true, false); g.add(scaf);
+    // a soft border round the plot that breathes all the time, brighter once affordable
+    const fw = s.w/2+2.4, fh = s.h/2+2.4, iw = s.w/2+0.6, ih = s.h/2+0.6;
+    const frame = new T.Shape([new T.Vector2(-fw,-fh), new T.Vector2(fw,-fh), new T.Vector2(fw,fh), new T.Vector2(-fw,fh)]);
+    frame.holes.push(new T.Path([new T.Vector2(-iw,-ih), new T.Vector2(-iw,ih), new T.Vector2(iw,ih), new T.Vector2(iw,-ih)]));
+    const border = new T.Mesh(new T.ShapeGeometry(frame), new T.MeshBasicMaterial({ color:"#F5EBD3", transparent:true, opacity:0.3, depthWrite:false }));
+    border.rotation.x = -Math.PI/2; border.position.set(s.x+s.w/2, 0.4, s.y+s.h/2); g.add(border);
     // a gold wash on the ground that breathes when you can afford it
     const glow = new T.Mesh(new T.PlaneGeometry(s.w+5, s.h+5), new T.MeshBasicMaterial({ color:"#F2C94C", transparent:true, opacity:0, depthWrite:false }));
     glow.rotation.x = -Math.PI/2; glow.position.set(s.x+s.w/2, 0.3, s.y+s.h/2); g.add(glow);
-    g.userData = { plane, line, board, glow };
+    g.userData = { plane, line, board, glow, border };
     campusGroup.add(g); nextPlot = g;
     // trees still standing on the plot until it's cleared
     const tb = new Batch(); for (const t of SLOT_TREES[S.rooms]) tree(tb, t); campusGroup.add(tb.mesh());
@@ -1500,6 +1567,9 @@ function render(){
     nextPlot.userData.line.material.color.set(af ? "#A87B1F" : "#6E675C");
     nextPlot.userData.plane.material.opacity = af ? 0.55 + 0.15*Math.sin(t*3) : 0.35;
     nextPlot.userData.glow.material.opacity = af ? 0.22 + 0.18*Math.sin(t*3) : 0;
+    const bd = nextPlot.userData.border;
+    bd.material.color.set(af ? "#F2C94C" : TH.cloud ? "#FFFFFF" : "#D8B65A");
+    bd.material.opacity = af ? 0.5 + 0.3*Math.sin(t*3) : 0.4 + 0.15*Math.sin(t*1.6);
   }
   if (pendulum) pendulum.userData.holder.rotation.z = Math.sin(t*3.2)*0.45;
   renderer.render(scene, camera);

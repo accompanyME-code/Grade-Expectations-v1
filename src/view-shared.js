@@ -327,9 +327,36 @@ function busX(){
 function floatText(x, y, text, color="#201A12", opts={}){
   V.floaters.push(Object.assign({ kind:"text", x, y, text, color, t:0, life:1.6, size:12, rise:22 }, opts));
 }
-function floatStamp(x, y, text, tone, delay=0){
+function floatStamp(x, y, text, tone, delay=0, quiet=false){
   V.floaters.push({ kind:"stamp", x, y, text, color: tone==="brass" ? "#A87B1F" : "#9E2B25", t:-delay, life:2.4, rot: rand(-0.25,0.25) });
-  if (!V.reduced) setTimeout(()=>note(tone==="brass"?784:text==="NOT YET"?196:523, 0, 0.08, 0.03, "square"), delay*1000);
+  if (!V.reduced && !quiet) setTimeout(()=>note(tone==="brass"?784:text==="NOT YET"?196:523, 0, 0.08, 0.03, "square"), delay*1000);
+}
+// the world y band that's on screen between the HUD and the bottom bar, with room for a stamp
+function stampBand(){
+  const ins = viewInsets();
+  return [toWorld(VW/2, ins.top + 30)[1], toWorld(VW/2, VH - ins.bot - 30)[1]];
+}
+// n spots for exam stamps over the front courtyard, from the gate inward. Best-candidate
+// sampling keeps them roughly a stamp apart on screen at any zoom; when they can't all fit
+// they still spread as far apart as the space allows, and the stagger keeps them legible.
+function stampSpots(n){
+  const vr = viewWorldRect(), pad = 24/V.cam.z;
+  let x1 = Math.max(COURT.x+8, vr.x1+pad), x2 = Math.min(COURT.x+COURT.w-8, vr.x2-pad);
+  const [yt, yb] = stampBand();
+  let y1 = Math.max(COURT.y+COURT.h-140, vr.y1+pad, yt), y2 = Math.min(576, vr.y2-pad, yb);
+  if (x2-x1 < 10){ x1 = 160; x2 = 240; }
+  if (y2-y1 < 10){ y1 = 470; y2 = 576; }
+  const out = [], rnd = mulberry32(Math.floor(S.stats.playSec*1000) & 0xffff);
+  for (let i=0;i<n;i++){
+    let best = null, bd = -1;
+    for (let k=0;k<24;k++){
+      const p = [x1 + rnd()*(x2-x1), y1 + rnd()*(y2-y1)];
+      const d = out.length ? Math.min(...out.map(q=>Math.hypot(q[0]-p[0], q[1]-p[1]))) : 0;
+      if (d > bd){ bd = d; best = p; }
+    }
+    out.push(best);
+  }
+  return out.sort((a,b)=>b[1]-a[1]);                 // nearest the gate first
 }
 function noteBurst(x, y, color="#A87B1F"){ V.floaters.push({ kind:"text", x, y, text:"♪", color, t:0, life:1.3, size:11, rise:16, drift:rand(-6,6) }); }
 
@@ -426,15 +453,15 @@ function onGameEvent(type, d){
     }
     case "results": {
       V.busLeaveAt = S.stats.playSec + 3.2;
-      const list = d.list.slice(0, 10);
-      const vr = viewWorldRect(), span = Math.min(240, (vr.x2-vr.x1)*0.8), step = 40/V.cam.z;
-      const per = Math.max(1, Math.floor(span/step));
+      // the stamps land across the front courtyard (as much of it as is on screen),
+      // rippling in from the gate: a big cohort cascades over a second and a half
+      const list = d.list.slice(0, 24), spots = stampSpots(list.length);
+      const spread = Math.min(1.5, 0.16*Math.max(0, list.length-1));
       list.forEach((r,i)=>{
-        const row = Math.floor(i/per), col = i%per, inRow = Math.min(per, list.length-row*per);
-        const x = 200 + (col-(inRow-1)/2)*step;
-        floatStamp(x, 570 - row*step*0.9, r.text, r.tone, 0.35 + i*0.16);
+        const [x,y] = spots[i];
+        floatStamp(x, y, r.text, r.tone, 0.35 + (list.length > 1 ? spread*i/(list.length-1) : 0), i >= 12);
       });
-      if (d.fee) floatText(200, 570 - (Math.ceil(list.length/per))*step*0.9 - 6/V.cam.z, "+"+fm$(d.fee), "#6E4E0E", { size:16, life:2.8, rise:26, t:-0.2 });
+      if (d.fee) floatText(200, Math.min(566, stampBand()[1] - 4/V.cam.z), "+"+fm$(d.fee), "#6E4E0E", { size:16, life:3, rise:26, t:-(0.35 + spread*0.6) });
       const bits = [`<b>${d.pass} passed</b>`];
       if (d.hd) bits.push(`${d.hd} HD`);
       if (d.fail) bits.push(`${d.fail} not yet`);
