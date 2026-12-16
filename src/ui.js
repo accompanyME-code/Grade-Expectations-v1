@@ -63,6 +63,10 @@ function renderHud(){
   $("enqTxt").textContent = quick ? fm$(roomCost()) : full ? (S.rooms >= maxRooms() ? "campus full" : "rooms full") : `${enqN} ${enqN===1?"enquiry":"enquiries"} waiting`;
   $("holdRing").setAttribute("stroke-dashoffset", (314.16*(1 - S.enq/enqMax())).toFixed(1));
   $("holdBtn").classList.toggle("pulse", S.stats.enrolled < 3 && !full);
+  const dn = diplomaCount(), ic = intensiveCost();
+  $("intensiveBtn").style.display = dn ? "" : "none";
+  $("intensiveBtn").disabled = S.intensiveCd>0 || S.money<ic;
+  { const h = S.intensiveCd>0 ? `<span class="wide">Intensive </span>${Math.ceil(S.intensiveCd)}s` : `🎓 <span class="wide">Intensive </span>${fm$(ic)}`; if ($("intensiveBtn").innerHTML !== h) $("intensiveBtn").innerHTML = h; }
   $("masterBtn").disabled = S.masterCd>0 || !S.students.length;
   $("masterBtn").textContent = S.masterCd>0 ? `Masterclass ${Math.ceil(S.masterCd)}s` : "Masterclass";
   const rc = recitalCost();
@@ -369,6 +373,7 @@ $("stuEnter").onclick = ()=>{ const s = S.students.find(x=>x.id===stuOpen); if (
 $("buildBtn").onclick = ()=>showSheet(openSheet==="buildSheet" ? null : "buildSheet");
 $("officeBtn").onclick = ()=>showSheet(openSheet==="officeSheet" ? null : "officeSheet");
 $("masterBtn").onclick = masterclass;
+$("intensiveBtn").onclick = ()=>{ if (intensive()){ sndArp && sndArp([523,659,784]); toast(`🎓 Diploma Intensive: every AMusA and LMusA student is ${Math.round(INTENSIVE.BITE*100)}% further on.`, "gold"); } };
 $("recitalBtn").onclick = ()=>recital(false);
 $("sendBtn").onclick = ()=>{ const n = sendReady(); if (n) { sndArp([392,494,587]); } };
 function syncMute(){ $("muteBtn").style.opacity = muted ? 0.35 : 1; $("muteBtn").textContent = muted ? "♪̸" : "♪"; $("muteBtn").setAttribute("aria-pressed", muted); }
@@ -544,7 +549,7 @@ document.getElementById("recenterBtn").addEventListener("click", ()=>{
 
 /* ── test/simulation hook ── */
 window.__GE = { get S(){ return S; }, set S(v){ S = v; }, tick, newGame, enrol, buyRoom, hireTeacher, buyFacility, buyResearch, buyAuto,
-  sendReady, masterclass, recital, pep, prestige, canPrestige, prestigePreview, maxRooms, ERAS, readiness, capacity, roomCost, teacherCost, fCost, rCost,
+  sendReady, masterclass, recital, intensive, intensiveCost, diplomaCount, pep, prestige, canPrestige, prestigePreview, maxRooms, ERAS, readiness, capacity, roomCost, teacherCost, fCost, rCost,
   supervises, coverage, netIncome, windowOpen, FACILITIES, RESEARCH, AUTOMATIONS, CONFIG, MAX_ROOMS, enrolFree,
   setEmit: f=>{ emit = f; } };
 

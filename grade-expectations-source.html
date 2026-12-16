@@ -62,7 +62,7 @@ button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .road-top .lead{margin-left:auto;color:var(--dim);white-space:nowrap;min-width:0;display:flex;gap:4px}
 .road-top .lead em{font-style:normal;color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .road-top .lead span{flex:0 0 auto}
-@media (max-width:440px){.road-top .lead span:first-child{display:none}.road-top .lead em{min-width:4.5em}}
+@media (max-width:440px){.road-top .lead span:first-child{display:none}.road-top .lead em{min-width:4.5em}.chip .wide{display:none}}
 .road-track{position:relative;height:12px;margin:4px 20px 0 0}
 .road-track .line{position:absolute;left:0;right:0;top:5px;height:2px;background:#E6DCC4;border-radius:2px}
 .road-track .tk{position:absolute;top:3px;width:1px;height:6px;background:#CDBF9F}
@@ -277,6 +277,7 @@ details.how p{font-size:12.5px;color:#4C4436;line-height:1.55;padding:2px 2px 8p
   <div class="quick">
     <button class="chip" id="masterBtn">Masterclass</button>
     <button class="chip" id="recitalBtn">Recital</button>
+    <button class="chip" id="intensiveBtn" style="display:none" title="Diploma Intensive: every AMusA and LMusA student jumps 30% through their year">🎓 Intensive</button>
     <button class="chip brass" id="sendBtn" style="display:none">Send to exams</button>
   </div>
   <div class="bar">
@@ -549,6 +550,7 @@ const FACILITIES = [
   { id:"hall",    name:"Recital Hall",         desc:"Unlocks recitals",                       base:400, g:1,   max:1 },
   { id:"dropoff", name:"Car Park & Drop-off",  desc:"Enquiries refill ×1.5, +4 max",          base:350, g:1,   max:1 },
   { id:"bandstand", name:"Open-air Stage",     desc:"Lunchtime chamber concerts. Enquiries +20%, renown +5% per level", base:900, g:3.2, max:3 },
+  { id:"residency", name:"Guest Virtuoso Residency", desc:"A visiting soloist coaches the diploma years. AMusA & LMusA practice +40% per level", base:150000, g:4, max:5 },
 ];
 const RESEARCH = [
   { id:"scales",     name:"Scales Every Day",     desc:"Practice +5%",                  base:100, g:1.8,  max:20 },
@@ -775,12 +777,12 @@ function newGame(legacy=0, grads=[], stats=null, carry=null){
     era: c.era || 0, book: c.book || [], mentors: c.mentors || [], legends: c.legends || [], cards: c.cards || [],
     peak: 0,
     students: [], teachers: 0, rooms: 1, nextId: 1,
-    b: { piano:0, library:0, metro:0, cafe:0, hall:0, dropoff:0, bandstand:0 },
+    b: { piano:0, library:0, metro:0, cafe:0, hall:0, dropoff:0, bandstand:0, residency:0 },
     r: Object.fromEntries(RESEARCH.map(x=>[x.id,0])),
     auto: { registrar:false, coordinator:false, deputy:false, impresario:false },
     enq: CONFIG.ENQ_MAX, seasonT: 0, windowWas: false,
     bus: { phase:"idle", t:0, riders:[] },
-    masterCd: 0, recitalCd: 0, recitalShow: 0, deputyT: 0,
+    masterCd: 0, recitalCd: 0, recitalShow: 0, deputyT: 0, intensiveCd: 0, intensives: 0, feeRate: 0,
     fx: [], strike: false, surprise: null,
     eventT: rand(...CONFIG.EVENT_GAP), excuseT: rand(...CONFIG.EXCUSE_GAP), surpriseT: rand(8,16),
     stats: stats || { passes:0, fails:0, hds:0, dropouts:0, recitals:0, earned:0, campuses:0, playSec:0, enrolled:0 },
@@ -810,8 +812,10 @@ function reqFor(g){ return CONFIG.REQ_BASE*Math.pow(CONFIG.REQ_GROWTH,g); }
 function motMult(s){ return 0.5 + 0.5*(s.mot/100); }
 function baseRate(s){
   const cov = coverage();
-  return CONFIG.PRACTICE_BASE*Math.pow(CONFIG.GRADE_FOCUS,s.grade)*s.talent*(cov+(1-cov)*CONFIG.UNSUPERVISED)*practiceMult();
+  return CONFIG.PRACTICE_BASE*Math.pow(CONFIG.GRADE_FOCUS,s.grade)*s.talent*(cov+(1-cov)*CONFIG.UNSUPERVISED)*practiceMult()*(isDiploma(s) ? 1+0.4*(S.b.residency||0) : 1);
 }
+// the AMusA and LMusA years: the long stretch at the top
+function isDiploma(s){ return s.grade >= CONFIG.GRADES.length-2; }
 // Slacking replaces v2's smooth motivation multiplier: a student is in the courtyard
 // with probability (1 − motMult), so the expected rate matches v2 exactly.
 function rateFor(s){ return (s.onBus || s.slack) ? 0 : baseRate(s); }
@@ -890,6 +894,25 @@ function masterclass(){
   S.masterCd = CONFIG.MASTER_CD;
   log("Masterclass held. Everyone pretends to take notes; most actually do.");
   emit("masterclass", {});
+}
+// Diploma Intensive: a costly week of seminars that takes a big bite out of every
+// diploma student's current year. Priced off what the school is earning, and each
+// one this campus costs more than the last.
+const INTENSIVE = { BITE:0.3, CD:30, SECS:45, G:1.4, MIN:20000 };
+function intensiveCost(){ return Math.max(INTENSIVE.MIN, (Math.max(0, netIncome()) + (S.feeRate||0))*INTENSIVE.SECS) * Math.pow(INTENSIVE.G, S.intensives||0); }
+function diplomaCount(){ return S.students.filter(s=>isDiploma(s) && !s.onBus).length; }
+function intensive(){
+  if ((S.intensiveCd||0) > 0) return false;
+  const n = diplomaCount(), c = intensiveCost(); if (!n || S.money < c) return false;
+  S.money -= c; S.intensives = (S.intensives||0) + 1; S.intensiveCd = INTENSIVE.CD;
+  for (const s of S.students){
+    if (!isDiploma(s) || s.onBus) continue;
+    s.prog = Math.min(s.prog + reqFor(s.grade)*INTENSIVE.BITE, reqFor(s.grade)*CONFIG.OVERCAP);
+    s.mot = clamp(s.mot+10, 0, 100);
+  }
+  log(`🎓 Diploma Intensive: ${n} diploma student${n===1?"":"s"} lose${n===1?"s":""} a week to seminars, scales and someone's very long lecture on Brahms.`, "gold");
+  emit("intensive", { n });
+  return true;
 }
 function recital(auto=false){
   if (!S.b.hall || S.recitalCd > 0 || !S.students.length) return;
@@ -1129,6 +1152,9 @@ function tick(dt){
   S.seasonT += dt;
   if (S.students.length > (S.peak||0)) S.peak = S.students.length;
   S.masterCd = Math.max(0, S.masterCd-dt);
+  S.intensiveCd = Math.max(0, (S.intensiveCd||0)-dt);
+  // exam fees as a running rate (a 5-minute average), to price the intensive
+  { const e = S.stats.earned, d = Math.max(0, e - (S._earnedSeen ?? e)); S._earnedSeen = e; const k = Math.exp(-dt/300); S.feeRate = (S.feeRate||0)*k + d/300; }
   S.recitalCd = Math.max(0, S.recitalCd-dt);
   S.recitalShow = Math.max(0, S.recitalShow-dt);
   const nfx = S.fx.length; S.fx = S.fx.filter(f=>f.until > S.stats.playSec);
@@ -2012,7 +2038,7 @@ function buildCell(b, slot, i){
     } else bx(b, qx - fz*3.2, FLOOR_Y+1.4, qz + fx*3.2, v ? 0.1 : 1.8, 2.2, v ? 1.8 : 0.1, POSTERS[hash(i)%POSTERS.length]);
   }
   WALL_T = 0.6;
-  wallsFor(b, slot, [{ side, at: side==="L"||side==="R" ? slot.door[1] : slot.door[0], gap:3.6 }]);
+  wallsFor(b, slot, [{ side, at: side==="L"||side==="R" ? slot.door[1] : slot.door[0], gap:3.6 }], WALL_H, PAL.wall, sectionCap(slot));
   WALL_T = 1.1;
 }
 // the founder's studio in the house: bigger, with a grand once you've bought one
@@ -2053,6 +2079,30 @@ function drawFrontRooms(t){
     SALON_SEATS.forEach(([x,z],i)=>figure({ x, z, yaw:Math.atan2(SALON_PIANO[0]-x, SALON_PIANO[1]-z), pose:"sit", ...lookFor(9300+i), tophat:false, scale:0.85 }));
   }
 }
+// Long wings are split into sections of seven rooms a side, each with its own wall
+// trim colour, and a landing in the corridor where each section starts, so the eye
+// has something to hold on to when the wings are full.
+const SECTION = 7;
+function wingSection(slot){
+  const w = WINGS.find(x=>x.id===slot.wing); if (!w) return 0;
+  const k = w.v ? Math.round((w.y + w.len - slot.y)/CELL_W) - 1 : Math.round((slot.x - w.x)/CELL_W);
+  return Math.floor(k/SECTION);
+}
+function sectionColour(wing, n){ const acc = TH.rug || RUG_COLS; return acc[((n-1)/2 + wing.charCodeAt(0) + wing.length) % acc.length]; }
+function sectionCap(slot){ const n = wingSection(slot); return n % 2 ? sectionColour(slot.wing, n) : PAL.wallCap; }
+// a carpet runner down the corridor of every other section, in that section's colour
+function runner(b, x, z, lx, lz, hex){ bx(b, x, FLOOR_Y-0.02, z, lx, 0.05, lz, hex); }
+function landing(b, x, z, along){
+  // an inlaid floor panel across the corridor, a pot plant either side
+  const acc = TH.rug || RUG_COLS, c = acc[Math.round(x+z) % acc.length];
+  bx(b, x, FLOOR_Y-0.03, z, along ? 6 : COR_W-0.6, 0.06, along ? COR_W-0.6 : 6, c);
+  bx(b, x, FLOOR_Y, z, along ? 4.4 : COR_W-2.4, 0.07, along ? COR_W-2.4 : 4.4, TH.cloud ? "#FFFFFF" : PAL.brass);
+  bx(b, x, FLOOR_Y, z, along ? 3.6 : COR_W-3.2, 0.08, along ? COR_W-3.2 : 3.6, c);
+  for (const s of [-1, 1]){
+    const px = x + (along ? 0 : s*(COR_W/2-0.9)), pz = z + (along ? s*(COR_W/2-0.9) : 0);
+    bx(b, px, FLOOR_Y, pz, 1.2, 1.2, 1.2, "#B07A52"); b.add(G.ico, M(px, FLOOR_Y+2, pz, 1.9, 2.1, 1.9, x), "#5E8A68");
+  }
+}
 // the corridor floor and end walls of each wing, under whichever cells are built
 function buildCorridors(b){
   const built = new Map();
@@ -2065,6 +2115,11 @@ function buildCorridors(b){
       bx(b, c, 0, (top + w.y+w.len)/2, COR_W, FLOOR_Y-0.05, w.y+w.len-top, TH.id==="grand" ? "#EDE6D6" : TH.id==="salon" ? "#B8AD98" : "#D8CDBB");
       if (TH.id === "grand"){ for (let y = top; y < w.y+w.len-0.1; y += 4) for (const dx of [-2, 2]) if (((y-top)/4 + (dx>0)) % 2 < 1) bx(b, c+dx, FLOOR_Y-0.05, y+2, 4, 0.03, 4, "#2A2622"); }
       else for (let y = top+3; y < w.y+w.len; y += 6) bx(b, c, FLOOR_Y-0.05, y, COR_W-0.4, 0.02, 0.12, TH.id==="salon" ? "#A39880" : "#C9BDA8");
+      for (let k=SECTION; k*CELL_W < w.len; k+=SECTION){ const y = w.y + w.len - k*CELL_W; if (y > top + 3) landing(b, c, y, false); }
+      for (let n=1; n*SECTION*CELL_W < w.len; n+=2){
+        const yb = w.y + w.len - n*SECTION*CELL_W - 3, ya = Math.max(top, w.y + w.len - (n+1)*SECTION*CELL_W + 3);
+        if (yb - ya > 2) runner(b, c, (ya+yb)/2, COR_W-3.4, yb-ya, sectionColour(w.id, n));
+      }
       // the far end, and a lamp at each end
       bx(b, c, 0, top-0.3, COR_W+1.2, WALL_H, 0.6, PAL.wall); bx(b, c, WALL_H, top-0.3, COR_W+1.4, 0.35, 0.75, PAL.wallCap);
       bx(b, c, 0, w.y+w.len+5, COR_W, 0.25, 10, PAL.path);
@@ -2087,6 +2142,11 @@ function buildCorridors(b){
       if (TH.id === "grand") for (const x of new Set(xs)) for (let k=0;k<2;k++) for (const dz of [-2,2]) if ((Math.round((x-w.x)/4.5)+k+(dz>0))%2) bx(b, x+2.25+k*4.5, FLOOR_Y-0.05, c+dz, 4.5, 0.03, 4, "#2A2622");
       for (const d of [84,316]) bx(b, d, 0, c+COR_W/2+CELL_D/2, 5, 0.25, CELL_D+1, PAL.path);
       const x1 = Math.min(...xs), x2 = Math.max(...xs)+CELL_W;
+      const has = new Set(xs.map(x=>Math.round((x-w.x)/CELL_W)));
+      for (let k=SECTION; k*CELL_W < w.len; k+=SECTION) if (has.has(k-1) && has.has(k)) landing(b, w.x + k*CELL_W, c, true);
+      for (const k of has){ const n = Math.floor(k/SECTION); if (n % 2 === 0) continue;
+        const a = w.x + k*CELL_W + (k % SECTION === 0 ? 3 : 0), e = w.x + (k+1)*CELL_W - ((k+1) % SECTION === 0 ? 3 : 0);
+        runner(b, (a+e)/2, c, e-a+0.02, COR_W-3.4, sectionColour(w.id, n)); }
       for (const x of [x1-0.3, x2+0.3]){ bx(b, x, 0, c, 0.6, WALL_H, COR_W+1.2, PAL.wall); bx(b, x, WALL_H, c, 0.75, 0.35, COR_W+1.4, PAL.wallCap); }
     }
   }
@@ -3403,8 +3463,10 @@ const THEMES = {
     shirts:["#2E3A4E","#6B2A2E","#3A4E3A","#7A6A4A","#4A3A5A","#E8E0CC","#8A4A2E","#2E4A4A","#9A7A4A","#3E3A36"],
     pants:["#2A2A2E","#3A3530","#4A4A50","#2E3240","#5A5048","#26282C"],
     rug:["#8E2520","#2E4A6B","#6B2E4A","#9A7A2E"],
-    facades:["#E6D9BF","#DDCFB2","#E9DFCB","#D6C8AC","#E2D2B4"],
-    roofs:["#6E767E","#7C848C","#646C76","#5A6672","#808890"],
+    // warmer limestone and coloured roofs, a step darker than the campus's pale stone,
+    // so the lawn and the gilded buildings read as the focal point
+    facades:["#DCC29C","#D3B58E","#E0C8A2","#CBAA84","#D8BC94","#E2CFAE"],
+    roofs:["#9A6450","#5E6E86","#68707C","#8A5E4C","#6E8A7C","#5A6676","#74686A"],
   },
 };
 let TH = THEMES.modern;
@@ -4717,6 +4779,10 @@ function renderHud(){
   $("enqTxt").textContent = quick ? fm$(roomCost()) : full ? (S.rooms >= maxRooms() ? "campus full" : "rooms full") : `${enqN} ${enqN===1?"enquiry":"enquiries"} waiting`;
   $("holdRing").setAttribute("stroke-dashoffset", (314.16*(1 - S.enq/enqMax())).toFixed(1));
   $("holdBtn").classList.toggle("pulse", S.stats.enrolled < 3 && !full);
+  const dn = diplomaCount(), ic = intensiveCost();
+  $("intensiveBtn").style.display = dn ? "" : "none";
+  $("intensiveBtn").disabled = S.intensiveCd>0 || S.money<ic;
+  { const h = S.intensiveCd>0 ? `<span class="wide">Intensive </span>${Math.ceil(S.intensiveCd)}s` : `🎓 <span class="wide">Intensive </span>${fm$(ic)}`; if ($("intensiveBtn").innerHTML !== h) $("intensiveBtn").innerHTML = h; }
   $("masterBtn").disabled = S.masterCd>0 || !S.students.length;
   $("masterBtn").textContent = S.masterCd>0 ? `Masterclass ${Math.ceil(S.masterCd)}s` : "Masterclass";
   const rc = recitalCost();
@@ -5023,6 +5089,7 @@ $("stuEnter").onclick = ()=>{ const s = S.students.find(x=>x.id===stuOpen); if (
 $("buildBtn").onclick = ()=>showSheet(openSheet==="buildSheet" ? null : "buildSheet");
 $("officeBtn").onclick = ()=>showSheet(openSheet==="officeSheet" ? null : "officeSheet");
 $("masterBtn").onclick = masterclass;
+$("intensiveBtn").onclick = ()=>{ if (intensive()){ sndArp && sndArp([523,659,784]); toast(`🎓 Diploma Intensive: every AMusA and LMusA student is ${Math.round(INTENSIVE.BITE*100)}% further on.`, "gold"); } };
 $("recitalBtn").onclick = ()=>recital(false);
 $("sendBtn").onclick = ()=>{ const n = sendReady(); if (n) { sndArp([392,494,587]); } };
 function syncMute(){ $("muteBtn").style.opacity = muted ? 0.35 : 1; $("muteBtn").textContent = muted ? "♪̸" : "♪"; $("muteBtn").setAttribute("aria-pressed", muted); }
@@ -5198,7 +5265,7 @@ document.getElementById("recenterBtn").addEventListener("click", ()=>{
 
 /* ── test/simulation hook ── */
 window.__GE = { get S(){ return S; }, set S(v){ S = v; }, tick, newGame, enrol, buyRoom, hireTeacher, buyFacility, buyResearch, buyAuto,
-  sendReady, masterclass, recital, pep, prestige, canPrestige, prestigePreview, maxRooms, ERAS, readiness, capacity, roomCost, teacherCost, fCost, rCost,
+  sendReady, masterclass, recital, intensive, intensiveCost, diplomaCount, pep, prestige, canPrestige, prestigePreview, maxRooms, ERAS, readiness, capacity, roomCost, teacherCost, fCost, rCost,
   supervises, coverage, netIncome, windowOpen, FACILITIES, RESEARCH, AUTOMATIONS, CONFIG, MAX_ROOMS, enrolFree,
   setEmit: f=>{ emit = f; } };
 

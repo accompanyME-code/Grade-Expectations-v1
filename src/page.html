@@ -62,7 +62,7 @@ button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .road-top .lead{margin-left:auto;color:var(--dim);white-space:nowrap;min-width:0;display:flex;gap:4px}
 .road-top .lead em{font-style:normal;color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .road-top .lead span{flex:0 0 auto}
-@media (max-width:440px){.road-top .lead span:first-child{display:none}.road-top .lead em{min-width:4.5em}}
+@media (max-width:440px){.road-top .lead span:first-child{display:none}.road-top .lead em{min-width:4.5em}.chip .wide{display:none}}
 .road-track{position:relative;height:12px;margin:4px 20px 0 0}
 .road-track .line{position:absolute;left:0;right:0;top:5px;height:2px;background:#E6DCC4;border-radius:2px}
 .road-track .tk{position:absolute;top:3px;width:1px;height:6px;background:#CDBF9F}
@@ -277,6 +277,7 @@ details.how p{font-size:12.5px;color:#4C4436;line-height:1.55;padding:2px 2px 8p
   <div class="quick">
     <button class="chip" id="masterBtn">Masterclass</button>
     <button class="chip" id="recitalBtn">Recital</button>
+    <button class="chip" id="intensiveBtn" style="display:none" title="Diploma Intensive: every AMusA and LMusA student jumps 30% through their year">🎓 Intensive</button>
     <button class="chip brass" id="sendBtn" style="display:none">Send to exams</button>
   </div>
   <div class="bar">

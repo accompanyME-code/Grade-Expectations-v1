@@ -232,7 +232,7 @@ function buildCell(b, slot, i){
     } else bx(b, qx - fz*3.2, FLOOR_Y+1.4, qz + fx*3.2, v ? 0.1 : 1.8, 2.2, v ? 1.8 : 0.1, POSTERS[hash(i)%POSTERS.length]);
   }
   WALL_T = 0.6;
-  wallsFor(b, slot, [{ side, at: side==="L"||side==="R" ? slot.door[1] : slot.door[0], gap:3.6 }]);
+  wallsFor(b, slot, [{ side, at: side==="L"||side==="R" ? slot.door[1] : slot.door[0], gap:3.6 }], WALL_H, PAL.wall, sectionCap(slot));
   WALL_T = 1.1;
 }
 // the founder's studio in the house: bigger, with a grand once you've bought one
@@ -273,6 +273,30 @@ function drawFrontRooms(t){
     SALON_SEATS.forEach(([x,z],i)=>figure({ x, z, yaw:Math.atan2(SALON_PIANO[0]-x, SALON_PIANO[1]-z), pose:"sit", ...lookFor(9300+i), tophat:false, scale:0.85 }));
   }
 }
+// Long wings are split into sections of seven rooms a side, each with its own wall
+// trim colour, and a landing in the corridor where each section starts, so the eye
+// has something to hold on to when the wings are full.
+const SECTION = 7;
+function wingSection(slot){
+  const w = WINGS.find(x=>x.id===slot.wing); if (!w) return 0;
+  const k = w.v ? Math.round((w.y + w.len - slot.y)/CELL_W) - 1 : Math.round((slot.x - w.x)/CELL_W);
+  return Math.floor(k/SECTION);
+}
+function sectionColour(wing, n){ const acc = TH.rug || RUG_COLS; return acc[((n-1)/2 + wing.charCodeAt(0) + wing.length) % acc.length]; }
+function sectionCap(slot){ const n = wingSection(slot); return n % 2 ? sectionColour(slot.wing, n) : PAL.wallCap; }
+// a carpet runner down the corridor of every other section, in that section's colour
+function runner(b, x, z, lx, lz, hex){ bx(b, x, FLOOR_Y-0.02, z, lx, 0.05, lz, hex); }
+function landing(b, x, z, along){
+  // an inlaid floor panel across the corridor, a pot plant either side
+  const acc = TH.rug || RUG_COLS, c = acc[Math.round(x+z) % acc.length];
+  bx(b, x, FLOOR_Y-0.03, z, along ? 6 : COR_W-0.6, 0.06, along ? COR_W-0.6 : 6, c);
+  bx(b, x, FLOOR_Y, z, along ? 4.4 : COR_W-2.4, 0.07, along ? COR_W-2.4 : 4.4, TH.cloud ? "#FFFFFF" : PAL.brass);
+  bx(b, x, FLOOR_Y, z, along ? 3.6 : COR_W-3.2, 0.08, along ? COR_W-3.2 : 3.6, c);
+  for (const s of [-1, 1]){
+    const px = x + (along ? 0 : s*(COR_W/2-0.9)), pz = z + (along ? s*(COR_W/2-0.9) : 0);
+    bx(b, px, FLOOR_Y, pz, 1.2, 1.2, 1.2, "#B07A52"); b.add(G.ico, M(px, FLOOR_Y+2, pz, 1.9, 2.1, 1.9, x), "#5E8A68");
+  }
+}
 // the corridor floor and end walls of each wing, under whichever cells are built
 function buildCorridors(b){
   const built = new Map();
@@ -285,6 +309,11 @@ function buildCorridors(b){
       bx(b, c, 0, (top + w.y+w.len)/2, COR_W, FLOOR_Y-0.05, w.y+w.len-top, TH.id==="grand" ? "#EDE6D6" : TH.id==="salon" ? "#B8AD98" : "#D8CDBB");
       if (TH.id === "grand"){ for (let y = top; y < w.y+w.len-0.1; y += 4) for (const dx of [-2, 2]) if (((y-top)/4 + (dx>0)) % 2 < 1) bx(b, c+dx, FLOOR_Y-0.05, y+2, 4, 0.03, 4, "#2A2622"); }
       else for (let y = top+3; y < w.y+w.len; y += 6) bx(b, c, FLOOR_Y-0.05, y, COR_W-0.4, 0.02, 0.12, TH.id==="salon" ? "#A39880" : "#C9BDA8");
+      for (let k=SECTION; k*CELL_W < w.len; k+=SECTION){ const y = w.y + w.len - k*CELL_W; if (y > top + 3) landing(b, c, y, false); }
+      for (let n=1; n*SECTION*CELL_W < w.len; n+=2){
+        const yb = w.y + w.len - n*SECTION*CELL_W - 3, ya = Math.max(top, w.y + w.len - (n+1)*SECTION*CELL_W + 3);
+        if (yb - ya > 2) runner(b, c, (ya+yb)/2, COR_W-3.4, yb-ya, sectionColour(w.id, n));
+      }
       // the far end, and a lamp at each end
       bx(b, c, 0, top-0.3, COR_W+1.2, WALL_H, 0.6, PAL.wall); bx(b, c, WALL_H, top-0.3, COR_W+1.4, 0.35, 0.75, PAL.wallCap);
       bx(b, c, 0, w.y+w.len+5, COR_W, 0.25, 10, PAL.path);
@@ -307,6 +336,11 @@ function buildCorridors(b){
       if (TH.id === "grand") for (const x of new Set(xs)) for (let k=0;k<2;k++) for (const dz of [-2,2]) if ((Math.round((x-w.x)/4.5)+k+(dz>0))%2) bx(b, x+2.25+k*4.5, FLOOR_Y-0.05, c+dz, 4.5, 0.03, 4, "#2A2622");
       for (const d of [84,316]) bx(b, d, 0, c+COR_W/2+CELL_D/2, 5, 0.25, CELL_D+1, PAL.path);
       const x1 = Math.min(...xs), x2 = Math.max(...xs)+CELL_W;
+      const has = new Set(xs.map(x=>Math.round((x-w.x)/CELL_W)));
+      for (let k=SECTION; k*CELL_W < w.len; k+=SECTION) if (has.has(k-1) && has.has(k)) landing(b, w.x + k*CELL_W, c, true);
+      for (const k of has){ const n = Math.floor(k/SECTION); if (n % 2 === 0) continue;
+        const a = w.x + k*CELL_W + (k % SECTION === 0 ? 3 : 0), e = w.x + (k+1)*CELL_W - ((k+1) % SECTION === 0 ? 3 : 0);
+        runner(b, (a+e)/2, c, e-a+0.02, COR_W-3.4, sectionColour(w.id, n)); }
       for (const x of [x1-0.3, x2+0.3]){ bx(b, x, 0, c, 0.6, WALL_H, COR_W+1.2, PAL.wall); bx(b, x, WALL_H, c, 0.75, 0.35, COR_W+1.4, PAL.wallCap); }
     }
   }

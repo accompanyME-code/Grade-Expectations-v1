@@ -66,6 +66,19 @@ orchestra), the less gifted more often; it frees their room for a beginner, so t
 school never fills with one year group stuck in the long diploma years with no
 exams. An exam session with nobody ready says so.
 
+The diploma years are the long wait, so late in a campus there are two ways to
+spend surplus fees on them. The **Guest Virtuoso Residency** (a facility, five
+levels from $150k, ×4 each) speeds AMusA and LMusA practice by 40% a level, up to
+×3. The **Diploma Intensive** chip appears once anyone is in a diploma year: it
+moves every AMusA and LMusA student 30% through their year, costs about 45
+seconds of income (a five-minute average of exam fees plus running profit, at
+least $20k), rises ×1.4 with each use on that campus, and has a 30-second cooldown.
+
+Long practice wings are broken into sections of seven rooms: alternate sections
+carry a coloured runner and a coloured wall cap, and a landing with a brass
+inlay and pot plants marks each boundary. The 1890s town uses warm limestone
+facades with terracotta, slate and copper-green roofs so the campus stands out.
+
 The ribbon under the exam bar is the road to LMusA: every student is a dot on a
 track from Preliminary to LMusA, the closest is named in gold with a rough time until they are ready, and pips count the
 graduates still needed before the school can move. It glows when you can, and

@@ -27,8 +27,10 @@ const THEMES = {
     shirts:["#2E3A4E","#6B2A2E","#3A4E3A","#7A6A4A","#4A3A5A","#E8E0CC","#8A4A2E","#2E4A4A","#9A7A4A","#3E3A36"],
     pants:["#2A2A2E","#3A3530","#4A4A50","#2E3240","#5A5048","#26282C"],
     rug:["#8E2520","#2E4A6B","#6B2E4A","#9A7A2E"],
-    facades:["#E6D9BF","#DDCFB2","#E9DFCB","#D6C8AC","#E2D2B4"],
-    roofs:["#6E767E","#7C848C","#646C76","#5A6672","#808890"],
+    // warmer limestone and coloured roofs, a step darker than the campus's pale stone,
+    // so the lawn and the gilded buildings read as the focal point
+    facades:["#DCC29C","#D3B58E","#E0C8A2","#CBAA84","#D8BC94","#E2CFAE"],
+    roofs:["#9A6450","#5E6E86","#68707C","#8A5E4C","#6E8A7C","#5A6676","#74686A"],
   },
 };
 let TH = THEMES.modern;

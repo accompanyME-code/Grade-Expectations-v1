@@ -90,6 +90,7 @@ const FACILITIES = [
   { id:"hall",    name:"Recital Hall",         desc:"Unlocks recitals",                       base:400, g:1,   max:1 },
   { id:"dropoff", name:"Car Park & Drop-off",  desc:"Enquiries refill ×1.5, +4 max",          base:350, g:1,   max:1 },
   { id:"bandstand", name:"Open-air Stage",     desc:"Lunchtime chamber concerts. Enquiries +20%, renown +5% per level", base:900, g:3.2, max:3 },
+  { id:"residency", name:"Guest Virtuoso Residency", desc:"A visiting soloist coaches the diploma years. AMusA & LMusA practice +40% per level", base:150000, g:4, max:5 },
 ];
 const RESEARCH = [
   { id:"scales",     name:"Scales Every Day",     desc:"Practice +5%",                  base:100, g:1.8,  max:20 },
@@ -316,12 +317,12 @@ function newGame(legacy=0, grads=[], stats=null, carry=null){
     era: c.era || 0, book: c.book || [], mentors: c.mentors || [], legends: c.legends || [], cards: c.cards || [],
     peak: 0,
     students: [], teachers: 0, rooms: 1, nextId: 1,
-    b: { piano:0, library:0, metro:0, cafe:0, hall:0, dropoff:0, bandstand:0 },
+    b: { piano:0, library:0, metro:0, cafe:0, hall:0, dropoff:0, bandstand:0, residency:0 },
     r: Object.fromEntries(RESEARCH.map(x=>[x.id,0])),
     auto: { registrar:false, coordinator:false, deputy:false, impresario:false },
     enq: CONFIG.ENQ_MAX, seasonT: 0, windowWas: false,
     bus: { phase:"idle", t:0, riders:[] },
-    masterCd: 0, recitalCd: 0, recitalShow: 0, deputyT: 0,
+    masterCd: 0, recitalCd: 0, recitalShow: 0, deputyT: 0, intensiveCd: 0, intensives: 0, feeRate: 0,
     fx: [], strike: false, surprise: null,
     eventT: rand(...CONFIG.EVENT_GAP), excuseT: rand(...CONFIG.EXCUSE_GAP), surpriseT: rand(8,16),
     stats: stats || { passes:0, fails:0, hds:0, dropouts:0, recitals:0, earned:0, campuses:0, playSec:0, enrolled:0 },
@@ -351,8 +352,10 @@ function reqFor(g){ return CONFIG.REQ_BASE*Math.pow(CONFIG.REQ_GROWTH,g); }
 function motMult(s){ return 0.5 + 0.5*(s.mot/100); }
 function baseRate(s){
   const cov = coverage();
-  return CONFIG.PRACTICE_BASE*Math.pow(CONFIG.GRADE_FOCUS,s.grade)*s.talent*(cov+(1-cov)*CONFIG.UNSUPERVISED)*practiceMult();
+  return CONFIG.PRACTICE_BASE*Math.pow(CONFIG.GRADE_FOCUS,s.grade)*s.talent*(cov+(1-cov)*CONFIG.UNSUPERVISED)*practiceMult()*(isDiploma(s) ? 1+0.4*(S.b.residency||0) : 1);
 }
+// the AMusA and LMusA years: the long stretch at the top
+function isDiploma(s){ return s.grade >= CONFIG.GRADES.length-2; }
 // Slacking replaces v2's smooth motivation multiplier: a student is in the courtyard
 // with probability (1 − motMult), so the expected rate matches v2 exactly.
 function rateFor(s){ return (s.onBus || s.slack) ? 0 : baseRate(s); }
@@ -431,6 +434,25 @@ function masterclass(){
   S.masterCd = CONFIG.MASTER_CD;
   log("Masterclass held. Everyone pretends to take notes; most actually do.");
   emit("masterclass", {});
+}
+// Diploma Intensive: a costly week of seminars that takes a big bite out of every
+// diploma student's current year. Priced off what the school is earning, and each
+// one this campus costs more than the last.
+const INTENSIVE = { BITE:0.3, CD:30, SECS:45, G:1.4, MIN:20000 };
+function intensiveCost(){ return Math.max(INTENSIVE.MIN, (Math.max(0, netIncome()) + (S.feeRate||0))*INTENSIVE.SECS) * Math.pow(INTENSIVE.G, S.intensives||0); }
+function diplomaCount(){ return S.students.filter(s=>isDiploma(s) && !s.onBus).length; }
+function intensive(){
+  if ((S.intensiveCd||0) > 0) return false;
+  const n = diplomaCount(), c = intensiveCost(); if (!n || S.money < c) return false;
+  S.money -= c; S.intensives = (S.intensives||0) + 1; S.intensiveCd = INTENSIVE.CD;
+  for (const s of S.students){
+    if (!isDiploma(s) || s.onBus) continue;
+    s.prog = Math.min(s.prog + reqFor(s.grade)*INTENSIVE.BITE, reqFor(s.grade)*CONFIG.OVERCAP);
+    s.mot = clamp(s.mot+10, 0, 100);
+  }
+  log(`🎓 Diploma Intensive: ${n} diploma student${n===1?"":"s"} lose${n===1?"s":""} a week to seminars, scales and someone's very long lecture on Brahms.`, "gold");
+  emit("intensive", { n });
+  return true;
 }
 function recital(auto=false){
   if (!S.b.hall || S.recitalCd > 0 || !S.students.length) return;
@@ -670,6 +692,9 @@ function tick(dt){
   S.seasonT += dt;
   if (S.students.length > (S.peak||0)) S.peak = S.students.length;
   S.masterCd = Math.max(0, S.masterCd-dt);
+  S.intensiveCd = Math.max(0, (S.intensiveCd||0)-dt);
+  // exam fees as a running rate (a 5-minute average), to price the intensive
+  { const e = S.stats.earned, d = Math.max(0, e - (S._earnedSeen ?? e)); S._earnedSeen = e; const k = Math.exp(-dt/300); S.feeRate = (S.feeRate||0)*k + d/300; }
   S.recitalCd = Math.max(0, S.recitalCd-dt);
   S.recitalShow = Math.max(0, S.recitalShow-dt);
   const nfx = S.fx.length; S.fx = S.fx.filter(f=>f.until > S.stats.playSec);
