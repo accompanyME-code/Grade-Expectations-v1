@@ -313,6 +313,7 @@ details.how p{font-size:12.5px;color:#4C4436;line-height:1.55;padding:2px 2px 8p
     <button class="tab on" data-pane="o-records">Records</button>
     <button class="tab" data-pane="o-legacy">Legacy</button>
     <button class="tab" data-pane="o-save">Save</button>
+    <button class="tab" data-pane="o-settings">Settings</button>
   </div>
   <div class="sheet-body">
     <div class="pane on" id="o-records">
@@ -354,6 +355,20 @@ details.how p{font-size:12.5px;color:#4C4436;line-height:1.55;padding:2px 2px 8p
       <textarea class="save" id="saveBox" spellcheck="false" placeholder="Save code appears here — or paste one to load (v2 save codes work too)"></textarea>
       <div class="row2"><button class="btn ink" id="exportBtn">Copy save code</button><button class="btn line" id="importBtn">Load code</button></div>
       <div class="row2"><button class="btn red" id="resetBtn">Start over</button></div>
+    </div>
+    <div class="pane" id="o-settings">
+      <div class="sect">Sound</div>
+      <div class="card">
+        <div class="shop">
+          <div><div class="shop-name">Sound effects</div><div class="shop-desc">Enrolments, exam results, the exam transport arriving, recitals, pickups.</div></div>
+          <button class="buy owned" id="sfxBtn" aria-pressed="true">On</button>
+        </div>
+        <div class="shop">
+          <div><div class="shop-name">Music</div><div class="shop-desc">Distant practice drifting out of the rooms, in each era's own instruments. Louder as you zoom in; quiet when nobody is practising.</div></div>
+          <button class="buy owned" id="musicBtn" aria-pressed="true">On</button>
+        </div>
+      </div>
+      <p class="note" id="soundNote"></p>
     </div>
   </div>
 </section>

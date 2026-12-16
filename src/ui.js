@@ -385,8 +385,27 @@ $("masterBtn").onclick = masterclass;
 $("residencyBtn").onclick = ()=>{ const n = seniorCount(); if (residency()){ sndArp && sndArp([523,659,784]); toast(`🎻 A guest virtuoso coaches ${n} senior student${n===1?"":"s"}: each is ${Math.round(RESIDENCY.BURST*100)}% further through their year.`, "gold"); } };
 $("recitalBtn").onclick = ()=>recital(false);
 $("sendBtn").onclick = ()=>{ const n = sendReady(); if (n) { sndArp([392,494,587]); } };
-function syncMute(){ $("muteBtn").style.opacity = muted ? 0.35 : 1; $("muteBtn").textContent = muted ? "♪̸" : "♪"; $("muteBtn").setAttribute("aria-pressed", muted); }
-$("muteBtn").onclick = ()=>{ muted = !muted; try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch(e){} syncMute(); };
+// the HUD ♪ silences everything at once; Office → Settings switches effects and music separately
+function syncMute(){
+  const off = muted || (!sfxOn && !musicOn);
+  $("muteBtn").style.opacity = off ? 0.35 : 1; $("muteBtn").textContent = off ? "♪̸" : "♪"; $("muteBtn").setAttribute("aria-pressed", off);
+  for (const [id, on] of [["sfxBtn", sfxOn], ["musicBtn", musicOn]]){
+    const b = $(id); if (!b) continue;
+    b.textContent = on ? "On" : "Off"; b.classList.toggle("owned", on); b.setAttribute("aria-pressed", on);
+  }
+  $("soundNote").textContent = muted ? "Sound is muted from the ♪ in the top bar; these take effect when you turn it back on." : "";
+  syncAudio();
+}
+function saveSound(){ try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); localStorage.setItem(SFX_KEY, sfxOn ? "1" : "0"); localStorage.setItem(MUSIC_KEY, musicOn ? "1" : "0"); } catch(e){} }
+$("muteBtn").onclick = ()=>{
+  // unmuting with both switches off turns both back on, so the button always does something
+  if (muted || (!sfxOn && !musicOn)){ muted = false; if (!sfxOn && !musicOn){ sfxOn = musicOn = true; } }
+  else muted = true;
+  ac() && AC.state === "suspended" && AC.resume();
+  saveSound(); syncMute();
+};
+$("sfxBtn").onclick = ()=>{ sfxOn = !sfxOn; ac() && AC.state === "suspended" && AC.resume(); saveSound(); syncMute(); if (sfxOn) sndClick(); };
+$("musicBtn").onclick = ()=>{ musicOn = !musicOn; ac() && AC.state === "suspended" && AC.resume(); saveSound(); syncMute(); };
 let prestigeArmed = false;
 $("prestigeBtn").onclick = ()=>{
   if (!canPrestige()) return;
@@ -451,7 +470,7 @@ function sceneTap(cx, cy){
     const [sx,sy] = toScreen(S.surprise.x, S.surprise.y, 1);
     if (Math.hypot(sx-cx, sy-cy) < 24){
       const got = collectSurprise();
-      if (got){ floatText(got.x, got.y-4, got.label, "#6E4E0E", { size:13, life:2 }); sndArp([523,659,784]); }
+      if (got){ floatText(got.x, got.y-4, got.label, "#6E4E0E", { size:13, life:2 }); sndPickup(); }
       return;
     }
   }
@@ -522,7 +541,7 @@ function frameBody(now){
   stepCamera(dt);
   ambient(dt);
   updateRecital(dt); updateBand(dt); syncAgents(dt); updateExtras(dt); updateCars(dt); updateFloaters(dt);
-  render();
+  render(); updateAmbience();
   uiAcc += dt;
   if (uiAcc > 0.2){ uiAcc = 0; renderHud(); if (openSheet) { if (openSheet !== "buildSheet") sheetDirty = true; renderSheets(); } }
   saveAcc += dt;

@@ -98,6 +98,22 @@ ground border that breathes softly, turning gold once you can afford it. Exam
 results stamp down across the front courtyard, rippling in from the gate; a big
 cohort cascades over a second and a half.
 
+## Sound
+
+All sound is made in the browser with Web Audio, no samples. Students practising
+drift out of the rooms as soft, distant music: a slow chord loop with pentatonic
+arpeggios, in each era's own instrument (harpsichord in the 1830s, strings in the
+1890s, vibraphone in the 1930s, electric piano and pad in the 1970s, a synth pluck
+in the 2020s, electric piano and glassy pad in the clouds). It gets louder and
+brighter as you zoom in, busier with more rooms in use, and goes quiet when nobody
+is practising. Events have their own cues: a carriage bell (or a bus's air-brake
+hiss and door chime, or the airship's horn) when the exam transport arrives, a
+warm chord swell when a recital starts, and a stamp-and-coin when you pick up
+something a student dropped.
+
+The ♪ in the top bar mutes everything; **Office → Settings** switches sound
+effects and music on and off separately. All three are remembered.
+
 The ribbon under the exam bar is the road to LMusA: every student is a dot on a
 track from Preliminary to LMusA, the closest is named in gold with a rough time until they are ready, and pips count the
 graduates still needed before the school can move. It glows when you can, and
