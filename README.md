@@ -87,8 +87,16 @@ The LMusA graduates needed to move rise with each era: 2 in the 1830s, then 3,
 
 Long practice wings are broken into sections of seven rooms: alternate sections
 carry a coloured runner and a coloured wall cap, and a landing with a brass
-inlay and pot plants marks each boundary. The 1890s town uses warm limestone
-facades with terracotta, slate and copper-green roofs so the campus stands out.
+inlay, pot plants and a transom arch marks each boundary. Halfway along each
+section a bench and a potted palm sit between two doors, and each wing's wall
+cap has its own tint. The towns around every site use sandstone and brick
+facades under terracotta and slate-blue roofs, a step warmer and darker than the
+campus, so the lawn and the showpiece buildings stand out.
+
+The next room's plot is staked out with foundation pegs at its corners and a
+ground border that breathes softly, turning gold once you can afford it. Exam
+results stamp down across the front courtyard, rippling in from the gate; a big
+cohort cascades over a second and a half.
 
 The ribbon under the exam bar is the road to LMusA: every student is a dot on a
 track from Preliminary to LMusA, the closest is named in gold with a rough time until they are ready, and pips count the
