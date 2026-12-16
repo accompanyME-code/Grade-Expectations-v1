@@ -192,6 +192,37 @@ button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .pc figcaption i{display:block;font-size:11.5px;color:var(--ink)}
 .pc figcaption small{display:block;font-size:9.5px;color:var(--dim);margin-top:2px}
 .pc-stamp{position:absolute;top:10px;right:10px;background:#F7EFD9;border:1.5px dashed var(--red);color:var(--red);font:700 9px -apple-system,Helvetica,sans-serif;letter-spacing:.06em;padding:3px 5px;transform:rotate(6deg)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 2px 8px}
+.chips button{border:1px solid var(--rule);background:var(--card);border-radius:16px;font-size:12px;font-weight:600;padding:7px 11px;color:#4C4436}
+.chips button.on{background:var(--ink);color:#F3EDDF;border-color:var(--ink)}
+.chips button b{font-weight:700;opacity:.6;margin-left:4px}
+.roster{padding:2px 8px;max-height:320px;overflow-y:auto}
+.ros{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:2px 8px;align-items:center;width:100%;text-align:left;padding:8px 4px;border-bottom:1px solid #EFE7D3}
+.ros:last-child{border-bottom:none}
+.ros:active{background:#F5EBD3}
+.ros .nm{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ros .gr{font-size:11px;color:var(--dim)}
+.ros .rd{grid-column:2/4;display:flex;align-items:center;gap:6px}
+.ros .bar{flex:1;height:4px;border-radius:2px;background:#EFE7D3;overflow:hidden}
+.ros .bar i{display:block;height:100%;background:var(--brass)}
+.ros .bar i.full{background:var(--green)}
+.ros .pct{font-size:10.5px;color:var(--dim);min-width:3.2em;text-align:right}
+.ros .tag{font-size:10px;font-weight:700;padding:2px 6px;border-radius:8px;background:#EFE7D3;color:#6E5A36}
+.ros .tag.ready{background:var(--greenSoft);color:var(--green)}
+.ros .tag.slack{background:#F6E0DC;color:var(--red)}
+.ros-more{font-size:11.5px;color:var(--dim);padding:8px 4px;text-align:center}
+.pc{cursor:pointer}
+.pc.now,.pc.locked{cursor:default}
+.pc-view{position:fixed;inset:0;z-index:85;display:none;align-items:center;justify-content:center;background:rgba(32,26,18,.78);padding:16px}
+.pc-view.on{display:flex;animation:ecIn .35s ease}
+.pv-card{position:relative;max-width:720px;width:100%;max-height:100%;overflow-y:auto;background:#FFFDF6;border-radius:4px;padding:10px 10px 14px;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.pv-card img,.pv-card .pc-blank{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:2px;filter:sepia(.18) saturate(1.05)}
+.pv-card .pc-stamp{top:18px;right:18px;font-size:11px}
+.pv-head{margin:10px 4px 8px}
+.pv-head i{display:block;font-size:19px;color:var(--ink)}
+.pv-head small{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+.pv-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:0 2px}
+.pv-x{position:absolute;top:14px;left:14px;width:36px;height:36px;border-radius:50%;background:rgba(252,249,241,.92);font-size:20px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.2)}
 .era-card{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(32,26,18,.72);padding:20px}
 .era-card.on{display:flex;animation:ecIn .5s ease}
 @keyframes ecIn{from{opacity:0}to{opacity:1}}
@@ -323,6 +354,9 @@ details.how p{font-size:12.5px;color:#4C4436;line-height:1.55;padding:2px 2px 8p
         <p>Tap the dashed plot to build a practice room. Watch the campus: a busy one is a healthy one.</p>
         <p>Once you have graduates, <b>move</b> (Office → Legacy): the school starts again on a bigger site, decades later, from the 1830s onwards. Your graduates come back as star teachers, the most gifted gets a statue, and each old campus is kept as a postcard. The ribbon under the exam bar shows every student on the road to LMusA, and how many graduates you still need; it turns gold when you can move.</p>
       </details>
+      <div class="sect">Students</div>
+      <div class="chips" id="rosterChips" role="tablist" aria-label="Filter students"></div>
+      <div class="card roster" id="roster"></div>
       <div class="sect">Ledger</div>
       <div class="stat-grid" id="statGrid"></div>
       <div class="sect">Academy log</div>
@@ -374,6 +408,7 @@ details.how p{font-size:12.5px;color:#4C4436;line-height:1.55;padding:2px 2px 8p
 </section>
 
 <div class="era-card" id="eraCard" role="dialog" aria-label="A new site"></div>
+<div class="pc-view" id="pcView" role="dialog" aria-label="Postcard"></div>
 
 <section class="sheet small" id="stuSheet" aria-label="Student">
   <div class="sheet-head">
@@ -798,6 +833,8 @@ function newGame(legacy=0, grads=[], stats=null, carry=null){
     v: 4, t: Date.now(), money: CONFIG.START_MONEY, renown: 0, alumni: 0, legacy,
     era: c.era || 0, book: c.book || [], mentors: c.mentors || [], legends: c.legends || [], cards: c.cards || [],
     peak: 0,
+    // where this site's share of the lifetime stats begins, for its postcard
+    eraStart: stats ? { t:stats.playSec, passes:stats.passes, hds:stats.hds, recitals:stats.recitals } : { t:0, passes:0, hds:0, recitals:0 },
     students: [], teachers: 0, rooms: 1, nextId: 1,
     b: { piano:0, library:0, metro:0, cafe:0, hall:0, dropoff:0, bandstand:0, chair:0 },
     roomLv: [],
@@ -1130,9 +1167,12 @@ function prestigePreview(){
 function prestige(snapshot=null){
   if (!canPrestige()) return false;
   const p = prestigePreview(), stats = S.stats, from = S.era||0;
+  // a save from before eraStart existed only knows where its first site began
+  const es = S.eraStart || (stats.campuses === 0 ? { t:0, passes:0, hds:0, recitals:0 } : null);
   stats.campuses++;
   const card = { era:from, campus:stats.campuses, title:tierName(), rooms:S.rooms, peak:Math.max(S.peak||0, S.students.length),
     alumni:S.alumni, earned:Math.round(stats.earned), legend: p.legend ? p.legend.name : null, img: snapshot ? stats.campuses : null };
+  if (es) Object.assign(card, { passes: stats.passes - es.passes, hds: stats.hds - es.hds, recitals: stats.recitals - (es.recitals||0), dur: Math.round(stats.playSec - es.t) });
   const legends = S.legends.slice();
   if (p.legend) legends.unshift({ name:p.legend.name, instrument:p.legend.instrument, era:from });
   const carry = { era:p.next, book:S.book, legends, cards:[card].concat(S.cards), mentors: p.mentors.map(g=>({ name:g.name, instrument:g.instrument, era:from })) };
@@ -1327,6 +1367,8 @@ function loadObject(o){
   g.b = Object.assign(newGame().b, o.b); g.r = Object.assign(newGame().r, o.r);
   g.auto = Object.assign(newGame().auto, o.auto); g.stats = Object.assign(newGame().stats, o.stats);
   g.fx = []; g.surprise = null;
+  // older saves: on a later site nobody noted where it began, so its postcard skips those stats
+  if (!o.eraStart) g.eraStart = g.stats.campuses ? null : { t:0, passes:0, hds:0, recitals:0 };
   // the old Guest Virtuoso Residency facility became the Endowed Scholarship Chair
   if (o.b && o.b.residency){ g.b.chair = Math.max(g.b.chair||0, o.b.residency); }
   delete g.b.residency; delete g.intensiveCd; delete g.intensives;
@@ -3489,6 +3531,17 @@ function stepCamera(dt){
   if (!camera) return;
   const c = V.cam, k = 1 - Math.pow(0.03, dt);
   if (!V.userCam){ c.x += (c.gx-c.x)*k; c.y += (c.gy-c.y)*k; c.dist += (c.gdist-c.dist)*k; }
+  else if (V.follow != null){
+    // following a student picked from the roster: glide in, then keep them in view
+    const a = V.agents.get(V.follow);
+    if (!a) V.follow = null;
+    else {
+      const kf = 1 - Math.pow(0.08, dt), want = Math.min(c.dist, 115);
+      // the student card covers the bottom of the screen: aim a little below them
+      c.x += (a.x-c.x)*kf; c.y += (a.y+8-c.y)*kf; c.dist += (want-c.dist)*kf;
+      clampCam();
+    }
+  }
   applyCamera();
 }
 const _v = new T.Vector3(), _ray = new T.Raycaster(), _plane = new T.Plane(new T.Vector3(0,1,0), 0), _hit = new T.Vector3(), _ndc = new T.Vector2();
@@ -3551,14 +3604,14 @@ cv.addEventListener("pointermove", e=>{
   if (gesture.kind === "tap" || gesture.kind === "pan"){
     gesture.moved = Math.max(gesture.moved||0, Math.hypot(p.x-p.sx, p.y-p.sy));
     if (gesture.moved > 7){
-      gesture.kind = "pan"; takeCamera();
+      gesture.kind = "pan"; takeCamera(); V.follow = null;
       const a = toWorld(px, py), b = toWorld(p.x, p.y);
       V.cam.x += a[0]-b[0]; V.cam.y += a[1]-b[1]; clampCam(); applyCamera();
     }
   } else if (gesture.kind === "pinch" && PTR.size >= 2){
     const [a,b] = [...PTR.values()];
     const d = Math.hypot(a.x-b.x, a.y-b.y), mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
-    takeCamera();
+    takeCamera(); V.follow = null;
     const w0 = toWorld(gesture.mx, gesture.my), w1 = toWorld(mx, my);
     V.cam.x += w0[0]-w1[0]; V.cam.y += w0[1]-w1[1];
     if (d > 10) zoomAt(mx, my, gesture.d/d);
@@ -3573,7 +3626,7 @@ function ptrEnd(e){
 }
 cv.addEventListener("pointerup", ptrEnd);
 cv.addEventListener("pointercancel", ptrEnd);
-cv.addEventListener("wheel", e=>{ e.preventDefault(); takeCamera(); zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY*0.0012)); }, { passive:false });
+cv.addEventListener("wheel", e=>{ e.preventDefault(); takeCamera(); V.follow = null; zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY*0.0012)); }, { passive:false });
 
 /* ── per-frame drawing ── */
 let lastRooms = -1;
@@ -3759,6 +3812,15 @@ function drawOverlay(quitters, ready){
     else if (def.kind==="tin"){ c.beginPath(); c.arc(sx, sy, 5.5, 0, Math.PI*2); c.fill(); c.fillStyle="#E9C75F"; c.beginPath(); c.arc(sx, sy, 2.6, 0, Math.PI*2); c.fill(); }
     else { c.beginPath(); c.arc(sx, sy, 4.6, 0, Math.PI*2); c.fill(); }
     c.globalAlpha = 1;
+  }
+  // the student picked from the roster: a pulsing ring for a few seconds
+  if (V.follow != null && V.t - (V.followT||0) < 4){
+    const a = V.agents.get(V.follow);
+    if (a && !a.hidden){
+      const [sx,sy] = toScreen(a.x, a.y, 2.5), ph = ((V.t - V.followT)*1.4) % 1;
+      c.strokeStyle = `rgba(217,180,92,${0.9*(1-ph)})`; c.lineWidth = 3;
+      c.beginPath(); c.arc(sx, sy, 8 + ph*22, 0, Math.PI*2); c.stroke();
+    }
   }
   // new rooms: a brief golden ring
   for (const k in V.built){
@@ -5324,6 +5386,7 @@ function renderSheets(force=false){
       }).join("");
       logDirty = false;
     }
+    renderRoster();
     renderLegacy();
     $("saveNote").textContent = storageOK
       ? "The game saves itself in this browser every few seconds. Use a save code to move your academy to another device."
@@ -5332,9 +5395,88 @@ function renderSheets(force=false){
   if (openSheet === "stuSheet") renderStudent();
 }
 
+/* ── student roster: filter chips, tap a student to fly the camera to them ── */
+const ROSTER_FILTERS = [
+  { id:"all",   label:"All",            test: s=>true,                         sort:(a,b)=>b.grade-a.grade || readiness(b)-readiness(a) },
+  { id:"dip",   label:"Diploma (G8+)",  test: s=>s.grade >= CONFIG.GRADES.indexOf("Grade 8"), sort:(a,b)=>b.grade-a.grade || readiness(b)-readiness(a) },
+  { id:"ready", label:"Ready",          test: s=>!s.onBus && readiness(s) >= 1, sort:(a,b)=>readiness(b)-readiness(a) },
+  { id:"slack", label:"Slacking",       test: s=>s.slack && !s.onBus,          sort:(a,b)=>a.mot-b.mot },
+];
+let rosterFilter = "all", rosterAt = 0, rosterHtml = "", rosterTap = null;
+const ROSTER_MAX = 80;
+function renderRoster(force=false){
+  // rebuilt at most once a second, and only when something shown has changed
+  if (!force && performance.now() - rosterAt < 1000) return;
+  rosterAt = performance.now();
+  const chips = ROSTER_FILTERS.map(f=>{ const n = S.students.filter(f.test).length;
+    return `<button data-f="${f.id}" role="tab" aria-selected="${f.id===rosterFilter}" class="${f.id===rosterFilter?"on":""}">${f.label}<b>${n}</b></button>`; }).join("");
+  if ($("rosterChips").innerHTML !== chips) $("rosterChips").innerHTML = chips;
+  const f = ROSTER_FILTERS.find(x=>x.id===rosterFilter), list = S.students.filter(f.test).sort(f.sort);
+  const rows = list.slice(0, ROSTER_MAX).map(s=>{
+    const r = readiness(s), pct = Math.round(Math.min(r, 1.3)*100);
+    const tag = s.onBus ? `<span class="tag">At exam</span>` : s.slack ? `<span class="tag slack">Slacking</span>` : r >= 1 ? `<span class="tag ready">Ready</span>` : "";
+    return `<button class="ros" data-id="${s.id}" aria-label="Show ${esc(s.name)} on the campus">
+      <span>${instrumentIcon(s.instrument, 16)}</span>
+      <span class="nm serif">${esc(s.name)} <span class="gr">· ${esc(CONFIG.GRADES[s.grade])}</span></span>${tag || "<span></span>"}
+      <span class="rd"><span class="bar"><i class="${r>=1?"full":""}" style="width:${Math.min(100, pct)}%"></i></span><span class="pct mono">${pct}%</span><span class="pct mono" title="motivation">♥ ${Math.round(s.mot)}</span></span></button>`;
+  });
+  const empty = { all:"No students yet. Hold Enrol to welcome some in.", dip:"Nobody at Grade 8 or beyond yet.", ready:"Nobody is ready for the exam yet.", slack:"Nobody is slacking. Enjoy it while it lasts." }[rosterFilter];
+  const html = list.length ? rows.join("") + (list.length > ROSTER_MAX ? `<div class="ros-more">and ${list.length-ROSTER_MAX} more</div>` : "") : `<p class="note">${empty}</p>`;
+  if (html !== rosterHtml){ $("roster").innerHTML = html; rosterHtml = html; }
+}
+$("rosterChips").addEventListener("click", e=>{ const b = e.target.closest("[data-f]"); if (!b) return; rosterFilter = b.dataset.f; $("roster").scrollTop = 0; renderRoster(true); });
+// the list can be rebuilt between press and release, so remember which row was pressed
+$("roster").addEventListener("pointerdown", e=>{ const r = e.target.closest("[data-id]"); rosterTap = r ? +r.dataset.id : null; });
+$("roster").addEventListener("click", e=>{
+  const r = e.target.closest("[data-id]"), id = r ? +r.dataset.id : rosterTap; rosterTap = null;
+  if (id != null) focusStudent(id);
+});
+function focusStudent(id){
+  const s = S.students.find(x=>x.id===id); if (!s) return;
+  takeCamera(); V.follow = id; V.followT = V.t;
+  openStudent(s);
+}
+
 /* ── legacy: the next site, postcards of old ones, the alumni and their teachers ── */
 const CARD_KEY = "gradeExpectations.postcards";
 function loadCards(){ try { return JSON.parse(localStorage.getItem(CARD_KEY) || "{}"); } catch(e){ return {}; } }
+const CARD_HD_KEY = "gradeExpectations.postcardsHD", HD_KEEP = 8;
+function loadCardsHD(){ try { return JSON.parse(localStorage.getItem(CARD_HD_KEY) || "{}"); } catch(e){ return {}; } }
+function fmtDur(sec){
+  const m = Math.round(sec/60); if (m < 60) return m + " min";
+  const h = Math.floor(m/60), r = m%60; return h + " h" + (r ? " " + r + " min" : "");
+}
+// tap a postcard: the full-size snapshot and how that site went
+function openPostcard(i){
+  const c = S.cards[i]; if (!c) return;
+  const E = ERAS[c.era||0], img = c.img && (loadCardsHD()[c.img] || loadCards()[c.img]);
+  const stat = (v, l)=>`<div class="stat"><b class="mono">${v}</b><span>${l}</span></div>`;
+  const stats = [
+    stat(c.peak, "peak students"),
+    stat(c.alumni, "graduates"),
+    c.passes !== undefined ? stat(fmt(c.passes), "exams passed") : "",
+    c.hds !== undefined ? stat(fmt(c.hds), "high distinctions") : "",
+    c.dur !== undefined ? stat(fmtDur(c.dur), "time on this site") : "",
+    stat(c.rooms, "practice rooms"),
+  ].join("");
+  $("pcView").innerHTML = `<div class="pv-card">
+    ${img ? `<img src="${img}" alt="The ${esc(E.label)} campus">` : `<div class="pc-blank serif">${esc(E.label)}</div>`}
+    <span class="pc-stamp">${esc(E.label)}</span>
+    <button class="pv-x" id="pvX" aria-label="Close">×</button>
+    <div class="pv-head"><i class="serif">Greetings from ${esc(E.name)}</i>
+      <small>Campus ${c.campus} · ${esc(c.title || E.place)}${c.legend ? ` · top of the class: <b>${esc(c.legend)}</b>, now in bronze` : ""}</small></div>
+    <div class="pv-stats">${stats}</div></div>`;
+  $("pcView").classList.add("on");
+  $("pvX").onclick = closePostcard;
+}
+function closePostcard(){ $("pcView").classList.remove("on"); }
+$("pcView").addEventListener("click", e=>{ if (e.target.id === "pcView") closePostcard(); });
+document.addEventListener("keydown", e=>{ if (e.key === "Escape" && $("pcView").classList.contains("on")) closePostcard(); });
+// like the roster, the grid can be rebuilt between press and release
+let cardGridHtml = "", cardTap = null;
+$("cardGrid").addEventListener("pointerdown", e=>{ const f = e.target.closest("[data-card]"); cardTap = f ? +f.dataset.card : null; });
+$("cardGrid").addEventListener("click", e=>{ const f = e.target.closest("[data-card]"), i = f ? +f.dataset.card : cardTap; cardTap = null; if (i != null) openPostcard(i); });
+$("cardGrid").addEventListener("keydown", e=>{ const f = e.target.closest("[data-card]"); if (f && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); openPostcard(+f.dataset.card); } });
 function takePostcard(id){
   // a snapshot of the whole campus, framed from the usual angle, kept as a small JPEG
   try {
@@ -5346,9 +5488,20 @@ function takePostcard(id){
     const g = c.getContext("2d"), sw = cv.width, sh = cv.height, k = Math.max(w/sw, h/sh);
     g.drawImage(cv, (w - sw*k)/2, (h - sh*k)/2, sw*k, sh*k);
     const url = c.toDataURL("image/jpeg", 0.72);
+    // and a bigger one for the postcard viewer (the last few campuses only: storage is small)
+    const W = Math.min(1080, sw), H = Math.round(W*2/3), c2 = document.createElement("canvas"); c2.width = W; c2.height = H;
+    const k2 = Math.max(W/sw, H/sh); c2.getContext("2d").drawImage(cv, (W - sw*k2)/2, (H - sh*k2)/2, sw*k2, sh*k2);
+    const big = c2.toDataURL("image/jpeg", 0.78);
     Object.assign(V.cam, keep); V.userCam = keepUser; applyCamera();
     const all = loadCards(); all[id] = url;
     try { localStorage.setItem(CARD_KEY, JSON.stringify(all)); } catch(e){}
+    const hd = loadCardsHD(); hd[id] = big;
+    const keys = Object.keys(hd).map(Number).sort((a,b)=>b-a);
+    for (const k of keys.slice(HD_KEEP)) delete hd[k];
+    for (let n = HD_KEEP; n > 0; n--){
+      try { localStorage.setItem(CARD_HD_KEY, JSON.stringify(hd)); break; }
+      catch(e){ const ks = Object.keys(hd).map(Number).sort((a,b)=>a-b); if (ks.length > 1) delete hd[ks[0]]; else break; }
+    }
     return id;
   } catch(e){ return null; }
 }
@@ -5382,9 +5535,9 @@ function renderLegacy(){
   $("legacyBig").textContent = S.legacy;
   // postcards: every campus so far, then the eras still to come
   const imgs = loadCards();
-  const done = S.cards.slice().reverse().map(c=>{
+  const done = S.cards.map((c,i)=>[c,i]).reverse().map(([c,i])=>{
     const E = ERAS[c.era||0], img = c.img && imgs[c.img];
-    return `<figure class="pc">${img ? `<img src="${img}" alt="">` : `<div class="pc-blank serif">${E.label}</div>`}
+    return `<figure class="pc" data-card="${i}" tabindex="0" role="button" aria-label="Open the ${esc(E.label)} postcard">${img ? `<img src="${img}" alt="">` : `<div class="pc-blank serif">${E.label}</div>`}
       <span class="pc-stamp">${E.label}</span>
       <figcaption><i class="serif">Greetings from ${esc(E.name)}</i><small>${c.peak} students · ${c.alumni} graduates${c.legend ? " · " + esc(c.legend) : ""}</small></figcaption></figure>`;
   });
@@ -5392,7 +5545,8 @@ function renderLegacy(){
       <figcaption><i class="serif">${esc(ERAS[cur].name)}</i><small>${S.students.length} students · ${S.alumni} graduates so far</small></figcaption></figure>`;
   const ahead = ERAS.map((E,i)=>i>cur ? `<figure class="pc locked"><div class="pc-blank serif">${E.built ? "?" : "Coming soon"}</div><span class="pc-stamp">${E.label}</span>
       <figcaption><i class="serif">${esc(E.name)}</i><small>${esc(E.place)}</small></figcaption></figure>` : "").join("");
-  $("cardGrid").innerHTML = done.join("") + here + ahead;
+  const grid = done.join("") + here + ahead;
+  if (grid !== cardGridHtml){ $("cardGrid").innerHTML = grid; cardGridHtml = grid; }
   // the school's people: legends, star teachers, graduates with their teachers
   $("legendList").innerHTML = S.legends.length
     ? S.legends.map(l=>`<div class="grad-row"><span class="serif">${instrumentIcon(l.instrument||"violin",14)} <b>${esc(l.name)}</b></span><span class="dim">${ERAS[l.era||0].label} legend</span></div>`).join("")
@@ -5665,7 +5819,7 @@ document.addEventListener("touchend", e=>{
   lastTouchEnd = now;
 }, { passive:false });
 document.getElementById("recenterBtn").addEventListener("click", ()=>{
-  V.userCam = false; document.getElementById("recenterBtn").style.display = "none"; fitCamera();
+  V.userCam = false; V.follow = null; document.getElementById("recenterBtn").style.display = "none"; fitCamera();
 });
 
 /* ── test/simulation hook ── */

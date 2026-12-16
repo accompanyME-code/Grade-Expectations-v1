@@ -1400,6 +1400,17 @@ function stepCamera(dt){
   if (!camera) return;
   const c = V.cam, k = 1 - Math.pow(0.03, dt);
   if (!V.userCam){ c.x += (c.gx-c.x)*k; c.y += (c.gy-c.y)*k; c.dist += (c.gdist-c.dist)*k; }
+  else if (V.follow != null){
+    // following a student picked from the roster: glide in, then keep them in view
+    const a = V.agents.get(V.follow);
+    if (!a) V.follow = null;
+    else {
+      const kf = 1 - Math.pow(0.08, dt), want = Math.min(c.dist, 115);
+      // the student card covers the bottom of the screen: aim a little below them
+      c.x += (a.x-c.x)*kf; c.y += (a.y+8-c.y)*kf; c.dist += (want-c.dist)*kf;
+      clampCam();
+    }
+  }
   applyCamera();
 }
 const _v = new T.Vector3(), _ray = new T.Raycaster(), _plane = new T.Plane(new T.Vector3(0,1,0), 0), _hit = new T.Vector3(), _ndc = new T.Vector2();
@@ -1462,14 +1473,14 @@ cv.addEventListener("pointermove", e=>{
   if (gesture.kind === "tap" || gesture.kind === "pan"){
     gesture.moved = Math.max(gesture.moved||0, Math.hypot(p.x-p.sx, p.y-p.sy));
     if (gesture.moved > 7){
-      gesture.kind = "pan"; takeCamera();
+      gesture.kind = "pan"; takeCamera(); V.follow = null;
       const a = toWorld(px, py), b = toWorld(p.x, p.y);
       V.cam.x += a[0]-b[0]; V.cam.y += a[1]-b[1]; clampCam(); applyCamera();
     }
   } else if (gesture.kind === "pinch" && PTR.size >= 2){
     const [a,b] = [...PTR.values()];
     const d = Math.hypot(a.x-b.x, a.y-b.y), mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
-    takeCamera();
+    takeCamera(); V.follow = null;
     const w0 = toWorld(gesture.mx, gesture.my), w1 = toWorld(mx, my);
     V.cam.x += w0[0]-w1[0]; V.cam.y += w0[1]-w1[1];
     if (d > 10) zoomAt(mx, my, gesture.d/d);
@@ -1484,7 +1495,7 @@ function ptrEnd(e){
 }
 cv.addEventListener("pointerup", ptrEnd);
 cv.addEventListener("pointercancel", ptrEnd);
-cv.addEventListener("wheel", e=>{ e.preventDefault(); takeCamera(); zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY*0.0012)); }, { passive:false });
+cv.addEventListener("wheel", e=>{ e.preventDefault(); takeCamera(); V.follow = null; zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY*0.0012)); }, { passive:false });
 
 /* ── per-frame drawing ── */
 let lastRooms = -1;
@@ -1670,6 +1681,15 @@ function drawOverlay(quitters, ready){
     else if (def.kind==="tin"){ c.beginPath(); c.arc(sx, sy, 5.5, 0, Math.PI*2); c.fill(); c.fillStyle="#E9C75F"; c.beginPath(); c.arc(sx, sy, 2.6, 0, Math.PI*2); c.fill(); }
     else { c.beginPath(); c.arc(sx, sy, 4.6, 0, Math.PI*2); c.fill(); }
     c.globalAlpha = 1;
+  }
+  // the student picked from the roster: a pulsing ring for a few seconds
+  if (V.follow != null && V.t - (V.followT||0) < 4){
+    const a = V.agents.get(V.follow);
+    if (a && !a.hidden){
+      const [sx,sy] = toScreen(a.x, a.y, 2.5), ph = ((V.t - V.followT)*1.4) % 1;
+      c.strokeStyle = `rgba(217,180,92,${0.9*(1-ph)})`; c.lineWidth = 3;
+      c.beginPath(); c.arc(sx, sy, 8 + ph*22, 0, Math.PI*2); c.stroke();
+    }
   }
   // new rooms: a brief golden ring
   for (const k in V.built){
