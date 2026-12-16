@@ -24,14 +24,19 @@ const { chromium } = require('playwright');
             if (w) G.pep(w);
             G.masterclass();
             if (s.money > (30+12*s.students.length)*3) G.recital();
+            if (s.money > G.residencyCost()*3) G.residency();
           }
-          // shopping: room if near full, teacher if unsupervised, else cheapest thing
+          // shopping: room if near full, teacher if unsupervised, else cheapest thing. Rooms
+          // stop at this site's cap: offering one past it stalled every purchase after it
+          // (buyRoom fails, and a failed cheapest option ends the round), so the bot stopped
+          // hiring teachers at ~10 minutes and lost hundreds of students. Same shop as sim3.js.
           for (let k=0;k<6;k++){
             const opts=[];
-            if (s.rooms<G.MAX_ROOMS && s.students.length >= G.capacity()-1) opts.push([G.roomCost()*0.7, ()=>G.buyRoom()]);
+            if (s.rooms<G.maxRooms() && s.students.length >= G.capacity()-1) opts.push([G.roomCost()*0.7, ()=>G.buyRoom()]);
             if (s.students.length > G.supervises()) opts.push([G.teacherCost()*0.8, ()=>G.hireTeacher()]);
             for (const f of G.FACILITIES) if (s.b[f.id]<f.max) opts.push([G.fCost(f), ()=>G.buyFacility(f)]);
             for (const x of G.RESEARCH) if (s.r[x.id]<x.max) opts.push([G.rCost(x), ()=>G.buyResearch(x)]);
+            for (const t of [1,2]){ const pl = G.roomUpPlan(t, Infinity); if (pl.rooms.length) opts.push([pl.cost/pl.rooms.length*2, ()=>G.upgradeRooms(t)]); }
             for (const a of G.AUTOMATIONS) if (!s.auto[a.id] && s.renown>=a.renown) opts.push([a.cash, ()=>G.buyAuto(a)]);
             opts.sort((a,b)=>a[0]-b[0]);
             if (!opts.length || !opts[0][1]()) break;

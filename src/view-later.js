@@ -14,8 +14,10 @@ Object.assign(THEMES, {
     shirts:["#2E3A4E","#6B2A2E","#C9B48E","#3A4E3A","#7A5A8A","#E8E0CC","#8A4A2E","#2E4A5A","#B0603A","#3A3A40"],
     pants:["#2A2A2E","#3A3530","#4A4A50","#2E3240","#5A5048"],
     rug:["#1E3A4A","#8E2520","#C9A24A","#2E4A3E"],
-    facades:["#EFE3C8","#E8D3B0","#F2E9D6","#DCC9A8","#E6CFB8","#D8D0C0","#EED8C4","#E4DCCB"],
-    roofs:["#3E5A5E","#2E2E34","#C9A24A","#6E8F7E","#9E4A3A"],
+    // warm sandstone, buff and pink faience a step darker than the campus's cream,
+    // capped in terracotta, slate-blue, gilt and teal
+    facades:["#E0C29A","#D6AE86","#E4CCA6","#CC9C7C","#DDB896","#D2B08E","#E2BCA4","#D8C2A0"],
+    roofs:["#A85A3E","#4E6280","#C9A24A","#3E5A5E","#8E4A38","#5A6E8C"],
     cars:["#1E1E22","#2E3A4E","#5A2A2A","#2E4A3A","#C9B48E","#3A3A40","#7A2E2A"],
     seat:["#8E2520","#C9A24A"],
   },
@@ -27,7 +29,9 @@ Object.assign(THEMES, {
     shirts:["#C9962E","#C8642E","#7A4A2A","#7A8A3A","#2E6E6E","#7A2E3A","#E8DCC0","#3E5A86","#6A3E7A","#A8603A"],
     pants:["#3E5A86","#2E3E5E","#6B4A2E","#4A4A40","#7A6A4A","#5A3A2A"],
     rug:["#C8642E","#C9962E","#7A8A3A","#6A3E7A"],
-    facades:["#BDB8AE","#C9C4BA","#B0ABA0","#D2CDC2","#A8A398","#C2BBAE"],
+    // warm buff concrete and brown brick rather than cold grey, so the campus's pale
+    // slabs and green lawn read clearly against the town
+    facades:["#C4B49C","#BBA88E","#CDBFA6","#A8705A","#B88468","#C2B4A0","#B2A08A"],
     roofs:["#C8642E","#C9962E","#7A8A3A","#3E5A86","#8A4A2E"],
     cars:["#C9962E","#C8642E","#7A8A3A","#5A3A2A","#E8DCC0","#3E5A86","#8E2520","#2E6E6E"],
     seat:["#C8642E","#C8642E"],
@@ -36,8 +40,9 @@ Object.assign(THEMES, {
     id:"harbour", later:true, town:true, sea:true, sky:"#B4C9CF", hemi:["#F4F8FF","#6A7A70",0.58], sun:["#FFF6E8",0.76],
     pal:{ ground:"#9DB088", lawn:"#AEC39A", path:"#E6E0D2", paving:"#C9B08C", hedge:"#6E8F74", hedgeTop:"#86A68A",
           wall:"#F2EEE6", wallCap:"#5A6670", floorA:"#D8C29C", floorB:"#D0B890", plank:"#C2A67C", road:"#64666A" },
-    facades:["#8FA8B4","#A6BCC6","#7E98A6","#B8C8CE","#9AB0B8","#D8D2C4","#C9B08C"],
-    roofs:["#5A6670","#3E4A52","#B88A5A","#E8E4DA"],
+    // slate-blue glass beside sandstone and terracotta-tiled warehouses
+    facades:["#7E98B0","#94AEC2","#6E88A2","#D2B48C","#C98E6A","#B8785A","#DABE98"],
+    roofs:["#5A6A86","#A0553A","#B88A5A","#4E5E78","#C27048"],
     seat:["#2E5A6E","#2E5A6E"],
   },
   cloud: {

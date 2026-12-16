@@ -317,6 +317,8 @@ function newGame(legacy=0, grads=[], stats=null, carry=null){
     v: 4, t: Date.now(), money: CONFIG.START_MONEY, renown: 0, alumni: 0, legacy,
     era: c.era || 0, book: c.book || [], mentors: c.mentors || [], legends: c.legends || [], cards: c.cards || [],
     peak: 0,
+    // where this site's share of the lifetime stats begins, for its postcard
+    eraStart: stats ? { t:stats.playSec, passes:stats.passes, hds:stats.hds, recitals:stats.recitals } : { t:0, passes:0, hds:0, recitals:0 },
     students: [], teachers: 0, rooms: 1, nextId: 1,
     b: { piano:0, library:0, metro:0, cafe:0, hall:0, dropoff:0, bandstand:0, chair:0 },
     roomLv: [],
@@ -649,9 +651,12 @@ function prestigePreview(){
 function prestige(snapshot=null){
   if (!canPrestige()) return false;
   const p = prestigePreview(), stats = S.stats, from = S.era||0;
+  // a save from before eraStart existed only knows where its first site began
+  const es = S.eraStart || (stats.campuses === 0 ? { t:0, passes:0, hds:0, recitals:0 } : null);
   stats.campuses++;
   const card = { era:from, campus:stats.campuses, title:tierName(), rooms:S.rooms, peak:Math.max(S.peak||0, S.students.length),
     alumni:S.alumni, earned:Math.round(stats.earned), legend: p.legend ? p.legend.name : null, img: snapshot ? stats.campuses : null };
+  if (es) Object.assign(card, { passes: stats.passes - es.passes, hds: stats.hds - es.hds, recitals: stats.recitals - (es.recitals||0), dur: Math.round(stats.playSec - es.t) });
   const legends = S.legends.slice();
   if (p.legend) legends.unshift({ name:p.legend.name, instrument:p.legend.instrument, era:from });
   const carry = { era:p.next, book:S.book, legends, cards:[card].concat(S.cards), mentors: p.mentors.map(g=>({ name:g.name, instrument:g.instrument, era:from })) };
@@ -846,6 +851,8 @@ function loadObject(o){
   g.b = Object.assign(newGame().b, o.b); g.r = Object.assign(newGame().r, o.r);
   g.auto = Object.assign(newGame().auto, o.auto); g.stats = Object.assign(newGame().stats, o.stats);
   g.fx = []; g.surprise = null;
+  // older saves: on a later site nobody noted where it began, so its postcard skips those stats
+  if (!o.eraStart) g.eraStart = g.stats.campuses ? null : { t:0, passes:0, hds:0, recitals:0 };
   // the old Guest Virtuoso Residency facility became the Endowed Scholarship Chair
   if (o.b && o.b.residency){ g.b.chair = Math.max(g.b.chair||0, o.b.residency); }
   delete g.b.residency; delete g.intensiveCd; delete g.intensives;

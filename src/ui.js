@@ -231,6 +231,7 @@ function renderSheets(force=false){
       }).join("");
       logDirty = false;
     }
+    renderRoster();
     renderLegacy();
     $("saveNote").textContent = storageOK
       ? "The game saves itself in this browser every few seconds. Use a save code to move your academy to another device."
@@ -239,9 +240,88 @@ function renderSheets(force=false){
   if (openSheet === "stuSheet") renderStudent();
 }
 
+/* ── student roster: filter chips, tap a student to fly the camera to them ── */
+const ROSTER_FILTERS = [
+  { id:"all",   label:"All",            test: s=>true,                         sort:(a,b)=>b.grade-a.grade || readiness(b)-readiness(a) },
+  { id:"dip",   label:"Diploma (G8+)",  test: s=>s.grade >= CONFIG.GRADES.indexOf("Grade 8"), sort:(a,b)=>b.grade-a.grade || readiness(b)-readiness(a) },
+  { id:"ready", label:"Ready",          test: s=>!s.onBus && readiness(s) >= 1, sort:(a,b)=>readiness(b)-readiness(a) },
+  { id:"slack", label:"Slacking",       test: s=>s.slack && !s.onBus,          sort:(a,b)=>a.mot-b.mot },
+];
+let rosterFilter = "all", rosterAt = 0, rosterHtml = "", rosterTap = null;
+const ROSTER_MAX = 80;
+function renderRoster(force=false){
+  // rebuilt at most once a second, and only when something shown has changed
+  if (!force && performance.now() - rosterAt < 1000) return;
+  rosterAt = performance.now();
+  const chips = ROSTER_FILTERS.map(f=>{ const n = S.students.filter(f.test).length;
+    return `<button data-f="${f.id}" role="tab" aria-selected="${f.id===rosterFilter}" class="${f.id===rosterFilter?"on":""}">${f.label}<b>${n}</b></button>`; }).join("");
+  if ($("rosterChips").innerHTML !== chips) $("rosterChips").innerHTML = chips;
+  const f = ROSTER_FILTERS.find(x=>x.id===rosterFilter), list = S.students.filter(f.test).sort(f.sort);
+  const rows = list.slice(0, ROSTER_MAX).map(s=>{
+    const r = readiness(s), pct = Math.round(Math.min(r, 1.3)*100);
+    const tag = s.onBus ? `<span class="tag">At exam</span>` : s.slack ? `<span class="tag slack">Slacking</span>` : r >= 1 ? `<span class="tag ready">Ready</span>` : "";
+    return `<button class="ros" data-id="${s.id}" aria-label="Show ${esc(s.name)} on the campus">
+      <span>${instrumentIcon(s.instrument, 16)}</span>
+      <span class="nm serif">${esc(s.name)} <span class="gr">· ${esc(CONFIG.GRADES[s.grade])}</span></span>${tag || "<span></span>"}
+      <span class="rd"><span class="bar"><i class="${r>=1?"full":""}" style="width:${Math.min(100, pct)}%"></i></span><span class="pct mono">${pct}%</span><span class="pct mono" title="motivation">♥ ${Math.round(s.mot)}</span></span></button>`;
+  });
+  const empty = { all:"No students yet. Hold Enrol to welcome some in.", dip:"Nobody at Grade 8 or beyond yet.", ready:"Nobody is ready for the exam yet.", slack:"Nobody is slacking. Enjoy it while it lasts." }[rosterFilter];
+  const html = list.length ? rows.join("") + (list.length > ROSTER_MAX ? `<div class="ros-more">and ${list.length-ROSTER_MAX} more</div>` : "") : `<p class="note">${empty}</p>`;
+  if (html !== rosterHtml){ $("roster").innerHTML = html; rosterHtml = html; }
+}
+$("rosterChips").addEventListener("click", e=>{ const b = e.target.closest("[data-f]"); if (!b) return; rosterFilter = b.dataset.f; $("roster").scrollTop = 0; renderRoster(true); });
+// the list can be rebuilt between press and release, so remember which row was pressed
+$("roster").addEventListener("pointerdown", e=>{ const r = e.target.closest("[data-id]"); rosterTap = r ? +r.dataset.id : null; });
+$("roster").addEventListener("click", e=>{
+  const r = e.target.closest("[data-id]"), id = r ? +r.dataset.id : rosterTap; rosterTap = null;
+  if (id != null) focusStudent(id);
+});
+function focusStudent(id){
+  const s = S.students.find(x=>x.id===id); if (!s) return;
+  takeCamera(); V.follow = id; V.followT = V.t;
+  openStudent(s);
+}
+
 /* ── legacy: the next site, postcards of old ones, the alumni and their teachers ── */
 const CARD_KEY = "gradeExpectations.postcards";
 function loadCards(){ try { return JSON.parse(localStorage.getItem(CARD_KEY) || "{}"); } catch(e){ return {}; } }
+const CARD_HD_KEY = "gradeExpectations.postcardsHD", HD_KEEP = 8;
+function loadCardsHD(){ try { return JSON.parse(localStorage.getItem(CARD_HD_KEY) || "{}"); } catch(e){ return {}; } }
+function fmtDur(sec){
+  const m = Math.round(sec/60); if (m < 60) return m + " min";
+  const h = Math.floor(m/60), r = m%60; return h + " h" + (r ? " " + r + " min" : "");
+}
+// tap a postcard: the full-size snapshot and how that site went
+function openPostcard(i){
+  const c = S.cards[i]; if (!c) return;
+  const E = ERAS[c.era||0], img = c.img && (loadCardsHD()[c.img] || loadCards()[c.img]);
+  const stat = (v, l)=>`<div class="stat"><b class="mono">${v}</b><span>${l}</span></div>`;
+  const stats = [
+    stat(c.peak, "peak students"),
+    stat(c.alumni, "graduates"),
+    c.passes !== undefined ? stat(fmt(c.passes), "exams passed") : "",
+    c.hds !== undefined ? stat(fmt(c.hds), "high distinctions") : "",
+    c.dur !== undefined ? stat(fmtDur(c.dur), "time on this site") : "",
+    stat(c.rooms, "practice rooms"),
+  ].join("");
+  $("pcView").innerHTML = `<div class="pv-card">
+    ${img ? `<img src="${img}" alt="The ${esc(E.label)} campus">` : `<div class="pc-blank serif">${esc(E.label)}</div>`}
+    <span class="pc-stamp">${esc(E.label)}</span>
+    <button class="pv-x" id="pvX" aria-label="Close">×</button>
+    <div class="pv-head"><i class="serif">Greetings from ${esc(E.name)}</i>
+      <small>Campus ${c.campus} · ${esc(c.title || E.place)}${c.legend ? ` · top of the class: <b>${esc(c.legend)}</b>, now in bronze` : ""}</small></div>
+    <div class="pv-stats">${stats}</div></div>`;
+  $("pcView").classList.add("on");
+  $("pvX").onclick = closePostcard;
+}
+function closePostcard(){ $("pcView").classList.remove("on"); }
+$("pcView").addEventListener("click", e=>{ if (e.target.id === "pcView") closePostcard(); });
+document.addEventListener("keydown", e=>{ if (e.key === "Escape" && $("pcView").classList.contains("on")) closePostcard(); });
+// like the roster, the grid can be rebuilt between press and release
+let cardGridHtml = "", cardTap = null;
+$("cardGrid").addEventListener("pointerdown", e=>{ const f = e.target.closest("[data-card]"); cardTap = f ? +f.dataset.card : null; });
+$("cardGrid").addEventListener("click", e=>{ const f = e.target.closest("[data-card]"), i = f ? +f.dataset.card : cardTap; cardTap = null; if (i != null) openPostcard(i); });
+$("cardGrid").addEventListener("keydown", e=>{ const f = e.target.closest("[data-card]"); if (f && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); openPostcard(+f.dataset.card); } });
 function takePostcard(id){
   // a snapshot of the whole campus, framed from the usual angle, kept as a small JPEG
   try {
@@ -253,9 +333,20 @@ function takePostcard(id){
     const g = c.getContext("2d"), sw = cv.width, sh = cv.height, k = Math.max(w/sw, h/sh);
     g.drawImage(cv, (w - sw*k)/2, (h - sh*k)/2, sw*k, sh*k);
     const url = c.toDataURL("image/jpeg", 0.72);
+    // and a bigger one for the postcard viewer (the last few campuses only: storage is small)
+    const W = Math.min(1080, sw), H = Math.round(W*2/3), c2 = document.createElement("canvas"); c2.width = W; c2.height = H;
+    const k2 = Math.max(W/sw, H/sh); c2.getContext("2d").drawImage(cv, (W - sw*k2)/2, (H - sh*k2)/2, sw*k2, sh*k2);
+    const big = c2.toDataURL("image/jpeg", 0.78);
     Object.assign(V.cam, keep); V.userCam = keepUser; applyCamera();
     const all = loadCards(); all[id] = url;
     try { localStorage.setItem(CARD_KEY, JSON.stringify(all)); } catch(e){}
+    const hd = loadCardsHD(); hd[id] = big;
+    const keys = Object.keys(hd).map(Number).sort((a,b)=>b-a);
+    for (const k of keys.slice(HD_KEEP)) delete hd[k];
+    for (let n = HD_KEEP; n > 0; n--){
+      try { localStorage.setItem(CARD_HD_KEY, JSON.stringify(hd)); break; }
+      catch(e){ const ks = Object.keys(hd).map(Number).sort((a,b)=>a-b); if (ks.length > 1) delete hd[ks[0]]; else break; }
+    }
     return id;
   } catch(e){ return null; }
 }
@@ -289,9 +380,9 @@ function renderLegacy(){
   $("legacyBig").textContent = S.legacy;
   // postcards: every campus so far, then the eras still to come
   const imgs = loadCards();
-  const done = S.cards.slice().reverse().map(c=>{
+  const done = S.cards.map((c,i)=>[c,i]).reverse().map(([c,i])=>{
     const E = ERAS[c.era||0], img = c.img && imgs[c.img];
-    return `<figure class="pc">${img ? `<img src="${img}" alt="">` : `<div class="pc-blank serif">${E.label}</div>`}
+    return `<figure class="pc" data-card="${i}" tabindex="0" role="button" aria-label="Open the ${esc(E.label)} postcard">${img ? `<img src="${img}" alt="">` : `<div class="pc-blank serif">${E.label}</div>`}
       <span class="pc-stamp">${E.label}</span>
       <figcaption><i class="serif">Greetings from ${esc(E.name)}</i><small>${c.peak} students · ${c.alumni} graduates${c.legend ? " · " + esc(c.legend) : ""}</small></figcaption></figure>`;
   });
@@ -299,7 +390,8 @@ function renderLegacy(){
       <figcaption><i class="serif">${esc(ERAS[cur].name)}</i><small>${S.students.length} students · ${S.alumni} graduates so far</small></figcaption></figure>`;
   const ahead = ERAS.map((E,i)=>i>cur ? `<figure class="pc locked"><div class="pc-blank serif">${E.built ? "?" : "Coming soon"}</div><span class="pc-stamp">${E.label}</span>
       <figcaption><i class="serif">${esc(E.name)}</i><small>${esc(E.place)}</small></figcaption></figure>` : "").join("");
-  $("cardGrid").innerHTML = done.join("") + here + ahead;
+  const grid = done.join("") + here + ahead;
+  if (grid !== cardGridHtml){ $("cardGrid").innerHTML = grid; cardGridHtml = grid; }
   // the school's people: legends, star teachers, graduates with their teachers
   $("legendList").innerHTML = S.legends.length
     ? S.legends.map(l=>`<div class="grad-row"><span class="serif">${instrumentIcon(l.instrument||"violin",14)} <b>${esc(l.name)}</b></span><span class="dim">${ERAS[l.era||0].label} legend</span></div>`).join("")
@@ -385,8 +477,27 @@ $("masterBtn").onclick = masterclass;
 $("residencyBtn").onclick = ()=>{ const n = seniorCount(); if (residency()){ sndArp && sndArp([523,659,784]); toast(`🎻 A guest virtuoso coaches ${n} senior student${n===1?"":"s"}: each is ${Math.round(RESIDENCY.BURST*100)}% further through their year.`, "gold"); } };
 $("recitalBtn").onclick = ()=>recital(false);
 $("sendBtn").onclick = ()=>{ const n = sendReady(); if (n) { sndArp([392,494,587]); } };
-function syncMute(){ $("muteBtn").style.opacity = muted ? 0.35 : 1; $("muteBtn").textContent = muted ? "♪̸" : "♪"; $("muteBtn").setAttribute("aria-pressed", muted); }
-$("muteBtn").onclick = ()=>{ muted = !muted; try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch(e){} syncMute(); };
+// the HUD ♪ silences everything at once; Office → Settings switches effects and music separately
+function syncMute(){
+  const off = muted || (!sfxOn && !musicOn);
+  $("muteBtn").style.opacity = off ? 0.35 : 1; $("muteBtn").textContent = off ? "♪̸" : "♪"; $("muteBtn").setAttribute("aria-pressed", off);
+  for (const [id, on] of [["sfxBtn", sfxOn], ["musicBtn", musicOn]]){
+    const b = $(id); if (!b) continue;
+    b.textContent = on ? "On" : "Off"; b.classList.toggle("owned", on); b.setAttribute("aria-pressed", on);
+  }
+  $("soundNote").textContent = muted ? "Sound is muted from the ♪ in the top bar; these take effect when you turn it back on." : "";
+  syncAudio();
+}
+function saveSound(){ try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); localStorage.setItem(SFX_KEY, sfxOn ? "1" : "0"); localStorage.setItem(MUSIC_KEY, musicOn ? "1" : "0"); } catch(e){} }
+$("muteBtn").onclick = ()=>{
+  // unmuting with both switches off turns both back on, so the button always does something
+  if (muted || (!sfxOn && !musicOn)){ muted = false; if (!sfxOn && !musicOn){ sfxOn = musicOn = true; } }
+  else muted = true;
+  ac() && AC.state === "suspended" && AC.resume();
+  saveSound(); syncMute();
+};
+$("sfxBtn").onclick = ()=>{ sfxOn = !sfxOn; ac() && AC.state === "suspended" && AC.resume(); saveSound(); syncMute(); if (sfxOn) sndClick(); };
+$("musicBtn").onclick = ()=>{ musicOn = !musicOn; ac() && AC.state === "suspended" && AC.resume(); saveSound(); syncMute(); };
 let prestigeArmed = false;
 $("prestigeBtn").onclick = ()=>{
   if (!canPrestige()) return;
@@ -451,7 +562,7 @@ function sceneTap(cx, cy){
     const [sx,sy] = toScreen(S.surprise.x, S.surprise.y, 1);
     if (Math.hypot(sx-cx, sy-cy) < 24){
       const got = collectSurprise();
-      if (got){ floatText(got.x, got.y-4, got.label, "#6E4E0E", { size:13, life:2 }); sndArp([523,659,784]); }
+      if (got){ floatText(got.x, got.y-4, got.label, "#6E4E0E", { size:13, life:2 }); sndPickup(); }
       return;
     }
   }
@@ -522,7 +633,7 @@ function frameBody(now){
   stepCamera(dt);
   ambient(dt);
   updateRecital(dt); updateBand(dt); syncAgents(dt); updateExtras(dt); updateCars(dt); updateFloaters(dt);
-  render();
+  render(); updateAmbience();
   uiAcc += dt;
   if (uiAcc > 0.2){ uiAcc = 0; renderHud(); if (openSheet) { if (openSheet !== "buildSheet") sheetDirty = true; renderSheets(); } }
   saveAcc += dt;
@@ -553,7 +664,7 @@ document.addEventListener("touchend", e=>{
   lastTouchEnd = now;
 }, { passive:false });
 document.getElementById("recenterBtn").addEventListener("click", ()=>{
-  V.userCam = false; document.getElementById("recenterBtn").style.display = "none"; fitCamera();
+  V.userCam = false; V.follow = null; document.getElementById("recenterBtn").style.display = "none"; fitCamera();
 });
 
 /* ── test/simulation hook ── */

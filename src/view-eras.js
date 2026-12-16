@@ -15,8 +15,10 @@ const THEMES = {
     shirts:["#6E2B2B","#2F4A3A","#3B4A6B","#8A6A3A","#5A3A5E","#E6DCC6","#7A5A3A","#4A5A4A","#9C4A3A","#2E3A4E"],
     pants:["#3A3530","#2E2A28","#5A4A3A","#4A4038","#6B5E4E","#2A2E36"],
     rug:["#7A2E2A","#3A4A5E","#5E3A4A","#8A6A2E"],
-    facades:["#E2CDA4","#D9B98E","#E6D6B8","#CFA98A","#D8C6A0","#C9B48E","#E0C2A6","#BFC2A8"],
-    roofs:["#5A4E4A","#6B4A3A","#4F5866","#7A4E38"],
+    // the town is a step warmer and darker than the campus: sandstone and red brick
+    // under terracotta and slate-blue roofs, so the lawn and the house stand out
+    facades:["#D6B286","#CDA078","#DDBE94","#C48C6A","#D2A882","#B8785C","#DCC09A","#C9A07C"],
+    roofs:["#A2553A","#8E4A34","#4E5E78","#5A6A86","#7A4A34","#B0603E"],
   },
   grand: {
     id:"grand", period:true, books:true, sky:"#B8BEA8", hemi:["#F6F2E6","#6A6E5E",0.58], sun:["#FFF0D6",0.76],
@@ -29,8 +31,8 @@ const THEMES = {
     rug:["#8E2520","#2E4A6B","#6B2E4A","#9A7A2E"],
     // warmer limestone and coloured roofs, a step darker than the campus's pale stone,
     // so the lawn and the gilded buildings read as the focal point
-    facades:["#DCC29C","#D3B58E","#E0C8A2","#CBAA84","#D8BC94","#E2CFAE"],
-    roofs:["#9A6450","#5E6E86","#68707C","#8A5E4C","#6E8A7C","#5A6676","#74686A"],
+    facades:["#D8B88E","#CFA982","#DDBF96","#C49A76","#D4B088","#C8906E","#DCC29E"],
+    roofs:["#A65A3E","#4E6282","#5A6A86","#8E5440","#B0663E","#4A5A74","#7E5A48"],
   },
 };
 let TH = THEMES.modern;
