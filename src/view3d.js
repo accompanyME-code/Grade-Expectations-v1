@@ -1168,7 +1168,23 @@ function rebuildCampus(){
     line.computeLineDistances(); g.add(line);
     const post = new T.Mesh(G.box, new T.MeshLambertMaterial({ color:"#6B4A2E" })); post.scale.set(0.5, 6, 0.5); post.position.set(s.x+s.w/2, 3, s.y+s.h/2+4); post.castShadow = true; g.add(post);
     const board = new T.Mesh(G.box, new T.MeshLambertMaterial({ color:"#A87B1F" })); board.scale.set(6, 3.2, 0.4); board.position.set(s.x+s.w/2, 6.4, s.y+s.h/2+4.3); board.castShadow = true; g.add(board);
-    g.userData = { plane, line, board };
+    // scaffolding: poles at the corners, two lifts of rails and a brace, so the next
+    // room reads as a building site even with the whole campus in view
+    const sb = new Batch(), H = 7.5, pole = TH.period ? "#8A6A48" : TH.cloud ? "#BFE6FF" : "#8E8A84", plank = TH.period ? "#B8935E" : "#C9A24A";
+    const x1 = s.x+0.4, x2 = s.x+s.w-0.4, z1 = s.y+0.4, z2 = s.y+s.h-0.4;
+    for (const [px,pz] of [[x1,z1],[x2,z1],[x1,z2],[x2,z2]]) bx(sb, px, 0.3, pz, 0.45, H, 0.45, pole);
+    for (const y of [3.6, H]){
+      bx(sb, (x1+x2)/2, y, z1, x2-x1, 0.35, 0.35, pole); bx(sb, (x1+x2)/2, y, z2, x2-x1, 0.35, 0.35, pole);
+      bx(sb, x1, y, (z1+z2)/2, 0.35, 0.35, z2-z1, pole); bx(sb, x2, y, (z1+z2)/2, 0.35, 0.35, z2-z1, pole);
+    }
+    const long = s.w >= s.h, L = long ? x2-x1 : z2-z1, ang = Math.atan2(3.4, L);
+    sb.add(G.box, M((x1+x2)/2, 2.1, long ? z1 : (z1+z2)/2, long ? Math.hypot(L,3.4) : 0.3, 0.3, long ? 0.3 : Math.hypot(L,3.4), 0, long ? 0 : -ang, long ? ang : 0), pole);
+    bx(sb, (x1+x2)/2, 3.95, long ? z1+1 : (z1+z2)/2, long ? x2-x1 : 2, 0.25, long ? 2 : z2-z1, plank);   // a plank walk
+    const scaf = sb.mesh(true, false); g.add(scaf);
+    // a gold wash on the ground that breathes when you can afford it
+    const glow = new T.Mesh(new T.PlaneGeometry(s.w+5, s.h+5), new T.MeshBasicMaterial({ color:"#F2C94C", transparent:true, opacity:0, depthWrite:false }));
+    glow.rotation.x = -Math.PI/2; glow.position.set(s.x+s.w/2, 0.3, s.y+s.h/2); g.add(glow);
+    g.userData = { plane, line, board, glow };
     campusGroup.add(g); nextPlot = g;
     // trees still standing on the plot until it's cleared
     const tb = new Batch(); for (const t of SLOT_TREES[S.rooms]) tree(tb, t); campusGroup.add(tb.mesh());
@@ -1432,6 +1448,7 @@ function render(){
     nextPlot.userData.board.material.color.set(af ? "#C99A2E" : "#8A8378");
     nextPlot.userData.line.material.color.set(af ? "#A87B1F" : "#6E675C");
     nextPlot.userData.plane.material.opacity = af ? 0.55 + 0.15*Math.sin(t*3) : 0.35;
+    nextPlot.userData.glow.material.opacity = af ? 0.22 + 0.18*Math.sin(t*3) : 0;
   }
   if (pendulum) pendulum.userData.holder.rotation.z = Math.sin(t*3.2)*0.45;
   renderer.render(scene, camera);

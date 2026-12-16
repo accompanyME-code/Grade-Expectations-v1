@@ -85,7 +85,7 @@ button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .sbar i{display:block;height:100%;width:0;background:var(--ink);border-radius:4px}
 .season.open .sbar i{background:var(--brass)}
 .season .mono{color:var(--dim);font-size:11px;white-space:nowrap}
-.ticker{margin-top:6px;font-family:Charter,Cambria,Georgia,serif;font-style:italic;font-size:12.5px;color:var(--ink);background:rgba(252,249,241,.82);border-radius:10px;padding:5px 10px;opacity:0;transition:opacity .5s;line-height:1.35}
+.ticker{margin-top:6px;min-height:calc(1.35em + 10px);font-family:Charter,Cambria,Georgia,serif;font-style:italic;font-size:12.5px;color:var(--ink);background:rgba(252,249,241,.82);border-radius:10px;padding:5px 10px;opacity:0;transition:opacity .5s;line-height:1.35}
 .ticker.show{opacity:1}
 .ticker.pen{color:var(--red)}
 .fx-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
@@ -117,6 +117,8 @@ button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
   display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;transition:transform .08s}
 .hold.on{transform:scale(.94)}
 .hold.full{background:radial-gradient(circle at 35% 28%,#8C8478,#5E574D 72%)}
+.hold.build{background:radial-gradient(circle at 35% 28%,#D9B45C,#A87B1F 72%);color:#2A1E0C}
+.hold.build .hold-s{opacity:1;font-weight:600}
 .hold svg{position:absolute;left:-7px;top:-7px;width:108px;height:108px;pointer-events:none}
 .ring-bg{fill:none;stroke:rgba(32,26,18,.22);stroke-width:5}
 .ring{fill:none;stroke:var(--brassL);stroke-width:5;stroke-linecap:round}
@@ -281,7 +283,7 @@ details.how p{font-size:12.5px;color:#4C4436;line-height:1.55;padding:2px 2px 8p
     <button class="side" id="buildBtn"><span class="ic">▦</span>Build<i class="dot" id="buildDot"></i></button>
     <button class="hold pulse" id="holdBtn" aria-label="Hold to enrol students">
       <svg viewBox="0 0 108 108" aria-hidden="true"><circle class="ring-bg" cx="54" cy="54" r="50"/><circle class="ring" id="holdRing" cx="54" cy="54" r="50" transform="rotate(-90 54 54)" stroke-dasharray="314.16" stroke-dashoffset="0"/></svg>
-      <span class="hold-l">Enrol</span>
+      <span class="hold-l" id="holdL">Enrol</span>
       <span class="hold-s mono" id="enqTxt">hold</span>
     </button>
     <button class="side" id="officeBtn"><span class="ic">☰</span>Office<i class="dot" id="officeDot"></i></button>

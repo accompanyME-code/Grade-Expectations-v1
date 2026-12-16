@@ -2,7 +2,11 @@
    DOM UI
 ══════════════════════════════════════════════════════════ */
 const $ = id => document.getElementById(id);
+// toasts drop in just below the HUD stack, so they never cover the ticker
+function placeToasts(){ const w = $("hud").querySelector(".wrap"); if (w) $("toasts").style.top = Math.round(w.getBoundingClientRect().bottom + 6) + "px"; }
+window.addEventListener("resize", placeToasts);
 function toast(msg, tone=""){
+  placeToasts();
   const t = document.createElement("div");
   t.className = "toast "+tone; t.innerHTML = msg;
   $("toasts").appendChild(t);
@@ -14,6 +18,7 @@ let tickerT = null;
 function ticker(text, pen=false){
   const el = $("ticker");
   el.textContent = text; el.classList.toggle("pen", pen); el.classList.add("show");
+  placeToasts();
   clearTimeout(tickerT); tickerT = setTimeout(()=>el.classList.remove("show"), 6000);
 }
 function renderFx(){
@@ -50,8 +55,12 @@ function renderHud(){
   // dock
   const full = S.students.length >= capacity();
   const enqN = Math.floor(S.enq);
-  $("holdBtn").classList.toggle("full", full);
-  $("enqTxt").textContent = full ? "rooms full" : `${enqN} ${enqN===1?"enquiry":"enquiries"} waiting`;
+  const quick = quickRoom();
+  $("holdBtn").classList.toggle("full", full && !quick);
+  $("holdBtn").classList.toggle("build", quick);
+  $("holdL").textContent = quick ? "+ Room" : "Enrol";
+  $("holdBtn").setAttribute("aria-label", quick ? `Build a practice room for ${fm$(roomCost())}` : "Hold to enrol students");
+  $("enqTxt").textContent = quick ? fm$(roomCost()) : full ? (S.rooms >= maxRooms() ? "campus full" : "rooms full") : `${enqN} ${enqN===1?"enquiry":"enquiries"} waiting`;
   $("holdRing").setAttribute("stroke-dashoffset", (314.16*(1 - S.enq/enqMax())).toFixed(1));
   $("holdBtn").classList.toggle("pulse", S.stats.enrolled < 3 && !full);
   $("masterBtn").disabled = S.masterCd>0 || !S.students.length;
@@ -398,7 +407,9 @@ $("resetBtn").onclick = ()=>{
 
 // the hold button
 const hb = $("holdBtn");
-function holdStart(e){ e.preventDefault(); V.holding = true; V.holdAcc = CONFIG.HOLD_GAP; hb.classList.add("on"); ac() && AC.state==="suspended" && AC.resume(); }
+// rooms full and a room affordable: the button builds one (and, held, enrols into it)
+function quickRoom(){ return S.students.length >= capacity() && S.rooms < maxRooms() && S.money >= roomCost(); }
+function holdStart(e){ e.preventDefault(); if (quickRoom()){ buyRoom(); sndClick && sndClick(); } V.holding = true; V.holdAcc = CONFIG.HOLD_GAP; hb.classList.add("on"); ac() && AC.state==="suspended" && AC.resume(); }
 function holdEnd(){ V.holding = false; hb.classList.remove("on"); }
 hb.addEventListener("pointerdown", e=>{ hb.setPointerCapture && hb.setPointerCapture(e.pointerId); holdStart(e); });
 hb.addEventListener("pointerup", holdEnd);

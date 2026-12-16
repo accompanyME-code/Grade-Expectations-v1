@@ -85,7 +85,7 @@ button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .sbar i{display:block;height:100%;width:0;background:var(--ink);border-radius:4px}
 .season.open .sbar i{background:var(--brass)}
 .season .mono{color:var(--dim);font-size:11px;white-space:nowrap}
-.ticker{margin-top:6px;font-family:Charter,Cambria,Georgia,serif;font-style:italic;font-size:12.5px;color:var(--ink);background:rgba(252,249,241,.82);border-radius:10px;padding:5px 10px;opacity:0;transition:opacity .5s;line-height:1.35}
+.ticker{margin-top:6px;min-height:calc(1.35em + 10px);font-family:Charter,Cambria,Georgia,serif;font-style:italic;font-size:12.5px;color:var(--ink);background:rgba(252,249,241,.82);border-radius:10px;padding:5px 10px;opacity:0;transition:opacity .5s;line-height:1.35}
 .ticker.show{opacity:1}
 .ticker.pen{color:var(--red)}
 .fx-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
@@ -117,6 +117,8 @@ button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
   display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;transition:transform .08s}
 .hold.on{transform:scale(.94)}
 .hold.full{background:radial-gradient(circle at 35% 28%,#8C8478,#5E574D 72%)}
+.hold.build{background:radial-gradient(circle at 35% 28%,#D9B45C,#A87B1F 72%);color:#2A1E0C}
+.hold.build .hold-s{opacity:1;font-weight:600}
 .hold svg{position:absolute;left:-7px;top:-7px;width:108px;height:108px;pointer-events:none}
 .ring-bg{fill:none;stroke:rgba(32,26,18,.22);stroke-width:5}
 .ring{fill:none;stroke:var(--brassL);stroke-width:5;stroke-linecap:round}
@@ -281,7 +283,7 @@ details.how p{font-size:12.5px;color:#4C4436;line-height:1.55;padding:2px 2px 8p
     <button class="side" id="buildBtn"><span class="ic">▦</span>Build<i class="dot" id="buildDot"></i></button>
     <button class="hold pulse" id="holdBtn" aria-label="Hold to enrol students">
       <svg viewBox="0 0 108 108" aria-hidden="true"><circle class="ring-bg" cx="54" cy="54" r="50"/><circle class="ring" id="holdRing" cx="54" cy="54" r="50" transform="rotate(-90 54 54)" stroke-dasharray="314.16" stroke-dashoffset="0"/></svg>
-      <span class="hold-l">Enrol</span>
+      <span class="hold-l" id="holdL">Enrol</span>
       <span class="hold-s mono" id="enqTxt">hold</span>
     </button>
     <button class="side" id="officeBtn"><span class="ic">☰</span>Office<i class="dot" id="officeDot"></i></button>
@@ -2946,7 +2948,23 @@ function rebuildCampus(){
     line.computeLineDistances(); g.add(line);
     const post = new T.Mesh(G.box, new T.MeshLambertMaterial({ color:"#6B4A2E" })); post.scale.set(0.5, 6, 0.5); post.position.set(s.x+s.w/2, 3, s.y+s.h/2+4); post.castShadow = true; g.add(post);
     const board = new T.Mesh(G.box, new T.MeshLambertMaterial({ color:"#A87B1F" })); board.scale.set(6, 3.2, 0.4); board.position.set(s.x+s.w/2, 6.4, s.y+s.h/2+4.3); board.castShadow = true; g.add(board);
-    g.userData = { plane, line, board };
+    // scaffolding: poles at the corners, two lifts of rails and a brace, so the next
+    // room reads as a building site even with the whole campus in view
+    const sb = new Batch(), H = 7.5, pole = TH.period ? "#8A6A48" : TH.cloud ? "#BFE6FF" : "#8E8A84", plank = TH.period ? "#B8935E" : "#C9A24A";
+    const x1 = s.x+0.4, x2 = s.x+s.w-0.4, z1 = s.y+0.4, z2 = s.y+s.h-0.4;
+    for (const [px,pz] of [[x1,z1],[x2,z1],[x1,z2],[x2,z2]]) bx(sb, px, 0.3, pz, 0.45, H, 0.45, pole);
+    for (const y of [3.6, H]){
+      bx(sb, (x1+x2)/2, y, z1, x2-x1, 0.35, 0.35, pole); bx(sb, (x1+x2)/2, y, z2, x2-x1, 0.35, 0.35, pole);
+      bx(sb, x1, y, (z1+z2)/2, 0.35, 0.35, z2-z1, pole); bx(sb, x2, y, (z1+z2)/2, 0.35, 0.35, z2-z1, pole);
+    }
+    const long = s.w >= s.h, L = long ? x2-x1 : z2-z1, ang = Math.atan2(3.4, L);
+    sb.add(G.box, M((x1+x2)/2, 2.1, long ? z1 : (z1+z2)/2, long ? Math.hypot(L,3.4) : 0.3, 0.3, long ? 0.3 : Math.hypot(L,3.4), 0, long ? 0 : -ang, long ? ang : 0), pole);
+    bx(sb, (x1+x2)/2, 3.95, long ? z1+1 : (z1+z2)/2, long ? x2-x1 : 2, 0.25, long ? 2 : z2-z1, plank);   // a plank walk
+    const scaf = sb.mesh(true, false); g.add(scaf);
+    // a gold wash on the ground that breathes when you can afford it
+    const glow = new T.Mesh(new T.PlaneGeometry(s.w+5, s.h+5), new T.MeshBasicMaterial({ color:"#F2C94C", transparent:true, opacity:0, depthWrite:false }));
+    glow.rotation.x = -Math.PI/2; glow.position.set(s.x+s.w/2, 0.3, s.y+s.h/2); g.add(glow);
+    g.userData = { plane, line, board, glow };
     campusGroup.add(g); nextPlot = g;
     // trees still standing on the plot until it's cleared
     const tb = new Batch(); for (const t of SLOT_TREES[S.rooms]) tree(tb, t); campusGroup.add(tb.mesh());
@@ -3210,6 +3228,7 @@ function render(){
     nextPlot.userData.board.material.color.set(af ? "#C99A2E" : "#8A8378");
     nextPlot.userData.line.material.color.set(af ? "#A87B1F" : "#6E675C");
     nextPlot.userData.plane.material.opacity = af ? 0.55 + 0.15*Math.sin(t*3) : 0.35;
+    nextPlot.userData.glow.material.opacity = af ? 0.22 + 0.18*Math.sin(t*3) : 0;
   }
   if (pendulum) pendulum.userData.holder.rotation.z = Math.sin(t*3.2)*0.45;
   renderer.render(scene, camera);
@@ -4637,7 +4656,11 @@ function laterVehicles(cb, bb){
    DOM UI
 ══════════════════════════════════════════════════════════ */
 const $ = id => document.getElementById(id);
+// toasts drop in just below the HUD stack, so they never cover the ticker
+function placeToasts(){ const w = $("hud").querySelector(".wrap"); if (w) $("toasts").style.top = Math.round(w.getBoundingClientRect().bottom + 6) + "px"; }
+window.addEventListener("resize", placeToasts);
 function toast(msg, tone=""){
+  placeToasts();
   const t = document.createElement("div");
   t.className = "toast "+tone; t.innerHTML = msg;
   $("toasts").appendChild(t);
@@ -4649,6 +4672,7 @@ let tickerT = null;
 function ticker(text, pen=false){
   const el = $("ticker");
   el.textContent = text; el.classList.toggle("pen", pen); el.classList.add("show");
+  placeToasts();
   clearTimeout(tickerT); tickerT = setTimeout(()=>el.classList.remove("show"), 6000);
 }
 function renderFx(){
@@ -4685,8 +4709,12 @@ function renderHud(){
   // dock
   const full = S.students.length >= capacity();
   const enqN = Math.floor(S.enq);
-  $("holdBtn").classList.toggle("full", full);
-  $("enqTxt").textContent = full ? "rooms full" : `${enqN} ${enqN===1?"enquiry":"enquiries"} waiting`;
+  const quick = quickRoom();
+  $("holdBtn").classList.toggle("full", full && !quick);
+  $("holdBtn").classList.toggle("build", quick);
+  $("holdL").textContent = quick ? "+ Room" : "Enrol";
+  $("holdBtn").setAttribute("aria-label", quick ? `Build a practice room for ${fm$(roomCost())}` : "Hold to enrol students");
+  $("enqTxt").textContent = quick ? fm$(roomCost()) : full ? (S.rooms >= maxRooms() ? "campus full" : "rooms full") : `${enqN} ${enqN===1?"enquiry":"enquiries"} waiting`;
   $("holdRing").setAttribute("stroke-dashoffset", (314.16*(1 - S.enq/enqMax())).toFixed(1));
   $("holdBtn").classList.toggle("pulse", S.stats.enrolled < 3 && !full);
   $("masterBtn").disabled = S.masterCd>0 || !S.students.length;
@@ -5033,7 +5061,9 @@ $("resetBtn").onclick = ()=>{
 
 // the hold button
 const hb = $("holdBtn");
-function holdStart(e){ e.preventDefault(); V.holding = true; V.holdAcc = CONFIG.HOLD_GAP; hb.classList.add("on"); ac() && AC.state==="suspended" && AC.resume(); }
+// rooms full and a room affordable: the button builds one (and, held, enrols into it)
+function quickRoom(){ return S.students.length >= capacity() && S.rooms < maxRooms() && S.money >= roomCost(); }
+function holdStart(e){ e.preventDefault(); if (quickRoom()){ buyRoom(); sndClick && sndClick(); } V.holding = true; V.holdAcc = CONFIG.HOLD_GAP; hb.classList.add("on"); ac() && AC.state==="suspended" && AC.resume(); }
 function holdEnd(){ V.holding = false; hb.classList.remove("on"); }
 hb.addEventListener("pointerdown", e=>{ hb.setPointerCapture && hb.setPointerCapture(e.pointerId); holdStart(e); });
 hb.addEventListener("pointerup", holdEnd);
