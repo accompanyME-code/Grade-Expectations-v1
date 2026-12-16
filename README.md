@@ -98,6 +98,20 @@ ground border that breathes softly, turning gold once you can afford it. Exam
 results stamp down across the front courtyard, rippling in from the gate; a big
 cohort cascades over a second and a half.
 
+## Records and postcards
+
+**Office → Records** lists every student, with chips to show All, Diploma
+(Grade 8 and up), Ready or Slacking. Tap a student and the camera glides to them
+and follows them (a pulsing ring marks who it is) while their card opens; pan or
+zoom to take the camera back, or tap Recentre.
+
+**Office → Legacy** keeps a postcard of each campus you've left. Tap one for a
+large snapshot and that site's story: peak students, graduates, exams passed,
+High Distinctions, time spent there, rooms built and the legend it produced.
+Large snapshots are kept for the last eight campuses; older ones show the small
+picture, and sites left before this update don't have the per-site exam and time
+figures.
+
 ## Sound
 
 All sound is made in the browser with Web Audio, no samples. Students practising
